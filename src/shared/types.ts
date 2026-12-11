@@ -5,7 +5,11 @@ export type StudentLevel =
   | 'upper-intermediate'
   | 'advanced';
 
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'light' | 'dark' | 'anime' | 'minimal';
+export type MascotVisibility = 'full' | 'compact' | 'hidden';
+export type AnimationIntensity = 'rich' | 'reduced' | 'off';
+export type FontScale = 'compact' | 'standard' | 'large';
+export type AccentPreference = 'violet' | 'coral' | 'cyan' | 'pink';
 
 export interface SynonymItem {
   word: string;
@@ -86,7 +90,7 @@ export interface VisualVerificationReport {
   misleading_content: boolean;
   decision: VisualDecision;
   rejection_reason?: string;
-  verifiedBy: 'gemini-vision' | 'curated-svg' | 'metadata-filter' | 'safety-block';
+  verifiedBy: 'gemini-vision' | 'curated-svg' | 'curated-anime' | 'metadata-filter' | 'safety-block';
 }
 
 export interface VisualResearchPlan {
@@ -328,6 +332,9 @@ export interface WordAssistantResponse {
   style: WordAssistantStyle;
   title: string;
   content: string;
+  simpleMeaning?: string;
+  tamilExplanation?: string;
+  memoryTrick?: string;
   examples: string[];
   relatedDistinctions?: { word: string; difference: string }[];
   groundedInSources: string[];
@@ -620,6 +627,12 @@ export interface SpacedReviewCard {
 export interface UserPreferences {
   level: StudentLevel;
   theme: ThemeMode;
+  mascotVisibility?: MascotVisibility;
+  animationIntensity?: AnimationIntensity;
+  fontScale?: FontScale;
+  accentPreference?: AccentPreference;
+  soundEnabled?: boolean;
+  soundVolume?: number;
   wordsExplored: string[];
   grammarTopicsCompleted: string[];
   readingCompleted: number;

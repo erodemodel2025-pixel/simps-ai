@@ -16,34 +16,39 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
     <motion.div
       initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#FFFDF7] dark:bg-[#0F1221] px-6 text-center text-[#141933] dark:text-slate-100"
+      transition={{ duration: 0.22 }}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--bg-canvas)] px-6 text-center text-[var(--text-primary)] overflow-hidden"
       role="status"
       aria-label="Loading SIMPS AI"
     >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute h-72 w-72 rounded-full opacity-20 blur-3xl"
+        style={{ background: 'radial-gradient(circle, #6D28D9 0%, #FF5A5F 50%, transparent 75%)' }}
+      />
       <motion.div
         initial={{ scale: 0.94, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-        className="flex flex-col items-center"
+        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+        className="relative flex flex-col items-center"
       >
         <SimpsMark className="w-16 h-16 mb-4" animated />
-        <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#141933] dark:text-white">
-          SIMPS <span className="text-[#6D28D9] dark:text-[#A78BFA]">AI</span>
+        <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+          SIMPS <span className="text-[var(--accent-primary)]">AI</span>
         </h1>
-        <p className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">
+        <p className="mt-1.5 font-editorial italic text-lg text-[#FF5A5F]">
           There is a word for that.
         </p>
-        <p className="mt-5 text-xs text-slate-500 dark:text-slate-400">
+        <p className="mt-4 text-xs text-[var(--text-muted)]">
           Created &amp; Developed by{' '}
-          <span className="font-bold text-[#6D28D9] dark:text-[#A78BFA]">SHARAN V</span>
+          <span className="font-bold text-[var(--text-primary)]">SHARAN V</span>
         </p>
         <button
           type="button"
           onClick={onComplete}
-          className="mt-4 text-xs text-slate-400 hover:text-[#141933] dark:hover:text-white transition-colors underline underline-offset-4"
+          className="mt-4 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors underline underline-offset-4"
         >
-          Enter
+          Enter Academy
         </button>
       </motion.div>
     </motion.div>

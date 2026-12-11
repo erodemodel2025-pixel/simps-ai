@@ -1,6 +1,10 @@
 import type {
+  AccentPreference,
+  AnimationIntensity,
   AnniyanCaseRecord,
+  FontScale,
   LearningProfile,
+  MascotVisibility,
   SpacedReviewCard,
   StudentLevel,
   ThemeMode,
@@ -25,6 +29,12 @@ export const DEFAULT_LEARNING_PROFILE: LearningProfile = {
 const DEFAULT_PREFERENCES: UserPreferences = {
   level: 'intermediate',
   theme: 'light',
+  mascotVisibility: 'full',
+  animationIntensity: 'rich',
+  fontScale: 'standard',
+  accentPreference: 'violet',
+  soundEnabled: false,
+  soundVolume: 0.45,
   wordsExplored: [],
   grammarTopicsCompleted: [],
   readingCompleted: 0,
@@ -33,6 +43,12 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   savedReviewCards: [],
   pronunciationSessionsCompleted: 0,
 };
+
+const VALID_THEMES: ThemeMode[] = ['light', 'dark', 'anime', 'minimal'];
+const VALID_MASCOT: MascotVisibility[] = ['full', 'compact', 'hidden'];
+const VALID_ANIMATION: AnimationIntensity[] = ['rich', 'reduced', 'off'];
+const VALID_FONTS: FontScale[] = ['compact', 'standard', 'large'];
+const VALID_ACCENTS: AccentPreference[] = ['violet', 'coral', 'cyan', 'pink'];
 
 export function loadPreferences(): UserPreferences {
   try {
@@ -62,7 +78,26 @@ export function loadPreferences(): UserPreferences {
     return {
       ...DEFAULT_PREFERENCES,
       ...parsed,
-      theme: parsed.theme === 'dark' ? 'dark' : 'light',
+      theme: VALID_THEMES.includes(parsed.theme as ThemeMode)
+        ? (parsed.theme as ThemeMode)
+        : 'light',
+      mascotVisibility: VALID_MASCOT.includes(parsed.mascotVisibility as MascotVisibility)
+        ? (parsed.mascotVisibility as MascotVisibility)
+        : 'full',
+      animationIntensity: VALID_ANIMATION.includes(parsed.animationIntensity as AnimationIntensity)
+        ? (parsed.animationIntensity as AnimationIntensity)
+        : 'rich',
+      fontScale: VALID_FONTS.includes(parsed.fontScale as FontScale)
+        ? (parsed.fontScale as FontScale)
+        : 'standard',
+      accentPreference: VALID_ACCENTS.includes(parsed.accentPreference as AccentPreference)
+        ? (parsed.accentPreference as AccentPreference)
+        : 'violet',
+      soundEnabled: Boolean(parsed.soundEnabled),
+      soundVolume:
+        typeof parsed.soundVolume === 'number' && parsed.soundVolume >= 0 && parsed.soundVolume <= 1
+          ? parsed.soundVolume
+          : 0.45,
       wordsExplored: Array.isArray(parsed.wordsExplored) ? parsed.wordsExplored : [],
       grammarTopicsCompleted: Array.isArray(parsed.grammarTopicsCompleted)
         ? parsed.grammarTopicsCompleted
@@ -88,13 +123,51 @@ export function savePreferences(prefs: UserPreferences): void {
   }
 }
 
-export function applyThemeClass(theme: ThemeMode): void {
-  if (typeof document === 'undefined') return;
-  if (theme === 'dark') {
-    document.documentElement.classList.add('dark');
-  } else {
-    document.documentElement.classList.remove('dark');
+const ACCENT_HEX_MAP: Record<AccentPreference, { primary: string; soft: string; softDark: string }> = {
+  violet: { primary: '#6D28D9', soft: '#EDE9FE', softDark: 'rgba(109, 40, 217, 0.24)' },
+  coral: { primary: '#FF5A5F', soft: '#FFE4E6', softDark: 'rgba(255, 90, 95, 0.22)' },
+  cyan: { primary: '#0891B2', soft: '#CFFAFE', softDark: 'rgba(6, 182, 212, 0.22)' },
+  pink: { primary: '#DB2777', soft: '#FCE7F3', softDark: 'rgba(236, 72, 153, 0.22)' },
+};
+
+export function applyThemeClass(
+  theme: ThemeMode,
+  options?: {
+    animationIntensity?: AnimationIntensity;
+    fontScale?: FontScale;
+    accentPreference?: AccentPreference;
   }
+): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.classList.remove('dark', 'theme-anime', 'theme-minimal', 'motion-reduced', 'motion-off', 'font-scale-compact', 'font-scale-large');
+
+  if (theme === 'dark') {
+    root.classList.add('dark');
+  } else if (theme === 'anime') {
+    root.classList.add('dark', 'theme-anime');
+  } else if (theme === 'minimal') {
+    root.classList.add('theme-minimal');
+  }
+
+  if (options?.animationIntensity === 'reduced') {
+    root.classList.add('motion-reduced');
+  } else if (options?.animationIntensity === 'off') {
+    root.classList.add('motion-off');
+  }
+
+  if (options?.fontScale === 'compact') {
+    root.classList.add('font-scale-compact');
+  } else if (options?.fontScale === 'large') {
+    root.classList.add('font-scale-large');
+  }
+
+  const accent = ACCENT_HEX_MAP[options?.accentPreference || 'violet'] || ACCENT_HEX_MAP.violet;
+  root.style.setProperty('--accent-primary', accent.primary);
+  root.style.setProperty(
+    '--accent-soft',
+    theme === 'dark' || theme === 'anime' ? accent.softDark : accent.soft
+  );
 }
 
 export function clearAllResearchData(): void {
@@ -167,7 +240,6 @@ export function saveWordRecords(records: AnniyanCaseRecord[]): void {
   }
 }
 
-// Keep alias exports for backwards compatibility
 export const loadAnniyanCases = loadWordRecords;
 export const saveAnniyanCases = saveWordRecords;
 
@@ -181,4 +253,3 @@ export function formatLevelLabel(level: StudentLevel): string {
   };
   return labels[level];
 }
-

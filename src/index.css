@@ -8,17 +8,87 @@
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --bg-canvas: #FFFDF7;
+  --bg-elevated: #FFFFFF;
+  --bg-subtle: #F7F4EC;
+  --bg-glass: rgba(255, 253, 247, 0.86);
+  --border-subtle: #EAE4D7;
+  --text-primary: #141933;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --accent-primary: #6D28D9;
+  --accent-soft: #EDE9FE;
+
+  /* Category Coding Tokens (60-30-10 discipline) */
+  --cat-grammar: #6D28D9;
+  --cat-vocab: #FF5A5F;
+  --cat-speaking: #0891B2;
+  --cat-writing: #DB2777;
+  --cat-dictionary: #7C3AED;
+  --cat-gold: #D97706;
+}
+
+html.dark {
+  --bg-canvas: #0F1221;
+  --bg-elevated: #171C31;
+  --bg-subtle: #111629;
+  --bg-glass: rgba(23, 28, 49, 0.85);
+  --border-subtle: #252D4B;
+  --text-primary: #F3F5FC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --accent-soft: rgba(109, 40, 217, 0.24);
+}
+
+html.theme-anime {
+  --bg-canvas: #131129;
+  --bg-elevated: #1B1838;
+  --bg-subtle: #161330;
+  --bg-glass: rgba(27, 24, 56, 0.82);
+  --border-subtle: #312B5B;
+  --text-primary: #FAF7FF;
+  --text-secondary: #D8CCF5;
+  --text-muted: #A798CF;
+}
+
+html.theme-minimal {
+  --bg-canvas: #FAFAF9;
+  --bg-elevated: #FFFFFF;
+  --bg-subtle: #F4F4F5;
+  --bg-glass: rgba(255, 255, 255, 0.94);
+  --border-subtle: #E4E4E7;
+  --text-primary: #18181B;
+  --text-secondary: #3F3F46;
+  --text-muted: #71717A;
+}
+
+html.font-scale-compact {
+  font-size: 15px;
+}
+
+html.font-scale-large {
+  font-size: 17.5px;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: #141933;
-    background-color: #FFFDF7;
+    color: var(--text-primary);
+    background-color: var(--bg-canvas);
     scroll-behavior: smooth;
+    overflow-x: hidden;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
   }
 
   html.dark {
-    color: #F3F5FC;
-    background-color: #0F1221;
+    color: var(--text-primary);
+    background-color: var(--bg-canvas);
     color-scheme: dark;
   }
 
@@ -31,11 +101,76 @@
     font-family: var(--font-serif);
   }
 
+  .font-tamil {
+    font-family: "Noto Sans Tamil", var(--font-sans);
+  }
+
   button:not(:disabled),
   a[href],
   select:not(:disabled) {
     cursor: pointer;
   }
+}
+
+/* Atmospheric Anime Particle & Depth Motion */
+@keyframes simps-float-slow {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px);
+  }
+  50% {
+    transform: translateY(-8px) translateX(4px);
+  }
+}
+
+@keyframes simps-petal-drift {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.55;
+  }
+  85% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(-24px, 72px, 0) rotate(28deg);
+    opacity: 0;
+  }
+}
+
+@keyframes simps-pulse-wave {
+  0%, 100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.simps-float-slow {
+  animation: simps-float-slow 6s ease-in-out infinite;
+}
+
+.simps-petal-drift {
+  animation: simps-petal-drift 9s linear infinite;
+}
+
+.simps-wave-bar {
+  animation: simps-pulse-wave 0.9s ease-in-out infinite;
+}
+
+html.motion-reduced .simps-float-slow,
+html.motion-reduced .simps-petal-drift {
+  animation: none !important;
+}
+
+html.motion-off *,
+html.motion-off *::before,
+html.motion-off *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

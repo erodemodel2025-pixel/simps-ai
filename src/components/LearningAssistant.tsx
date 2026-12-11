@@ -19,6 +19,8 @@ import type {
   StudentLevel,
 } from '../shared/types';
 import { askAssistantApi } from '../lib/api';
+import { playSoundCue } from '../lib/soundFeedback';
+import { AnimeEnvironmentLayer, SimpsLoadingState } from './AnimeEnvironments';
 import { MascotTeachingPanel } from './AnimeMascotSystem';
 import { PronunciationCoachPanel } from './PronunciationCoachPanel';
 
@@ -93,11 +95,13 @@ export const LearningAssistant: React.FC<LearningAssistantProps> = ({
         recentQuestions,
       });
       setResponse(res);
+      playSoundCue('success');
       if (profile.trackingEnabled) {
         setRecentQuestions((prev) => [clean, ...prev.filter((q) => q !== clean)].slice(0, 6));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to reach SIMPS AI assistant right now.');
+      playSoundCue('error');
     } finally {
       setLoading(false);
     }
@@ -117,33 +121,39 @@ export const LearningAssistant: React.FC<LearningAssistantProps> = ({
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
       {/* Header + Opt-in Profile Toggle */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="text-xs font-bold uppercase tracking-[0.14em] text-[#6D28D9] dark:text-[#C4B5FD]">
-            SIMPS AI · Companion Studio
+      <section className="relative overflow-hidden rounded-3xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] p-6 sm:p-7">
+        <AnimeEnvironmentLayer environment="speaking" />
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--cat-speaking)]">
+              SIMPS AI · Companion Studio
+            </div>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight mt-1">
+              Ask anything about English &amp; Tamil
+            </h1>
+            <p className="text-sm sm:text-base text-[var(--text-secondary)] mt-1 max-w-2xl">
+              Just ask naturally — SIMPS AI routes word meanings, pronunciation coaching, grammar checks, writing upgrades, and stories automatically.
+            </p>
           </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight mt-1">
-            Ask anything about English & Tamil
-          </h1>
-          <p className="text-sm sm:text-base text-[var(--text-secondary)] mt-1">
-            Just ask naturally — SIMPS AI routes word meanings, pronunciation coaching, grammar checks, writing upgrades, and stories automatically.
-          </p>
-        </div>
 
-        <button
-          type="button"
-          onClick={() => setShowProfilePanel((v) => !v)}
-          className="inline-flex items-center gap-2 self-start px-4 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[#6D28D9] text-xs font-bold text-[var(--text-primary)] transition-colors shrink-0"
-        >
-          <SlidersHorizontal className="w-4 h-4 text-[#6D28D9]" />
-          Learning Profile & Review
-          {dueCards.length > 0 && profile.trackingEnabled && (
-            <span className="ml-1 px-1.5 py-0.5 rounded-md bg-[#FFB703] text-[#141933] text-[10px] font-extrabold">
-              {dueCards.length} due
-            </span>
-          )}
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => {
+              playSoundCue('tap');
+              setShowProfilePanel((v) => !v);
+            }}
+            className="inline-flex items-center gap-2 self-start px-4 py-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-xs font-bold text-[var(--text-primary)] transition-colors shrink-0 whitespace-nowrap"
+          >
+            <SlidersHorizontal className="w-4 h-4 text-[var(--accent-primary)]" />
+            Learning Profile &amp; Review
+            {dueCards.length > 0 && profile.trackingEnabled && (
+              <span className="ml-1 px-1.5 py-0.5 rounded-md bg-[#FFB703] text-[#141933] text-[10px] font-extrabold tabular-nums">
+                {dueCards.length} due
+              </span>
+            )}
+          </button>
+        </div>
+      </section>
 
       {/* Collapsible Adaptive Learning Profile & Non-Competitive Spaced Review */}
       {showProfilePanel && (
@@ -357,6 +367,15 @@ export const LearningAssistant: React.FC<LearningAssistantProps> = ({
         </p>
       )}
 
+      {loading && (
+        <SimpsLoadingState
+          mascot="simps_sensei"
+          accentHex="#0891B2"
+          headline="SIMPS Sensei is preparing your lesson..."
+          subtitle="Checking verified English meaning, pronunciation coaching, grammar insight, and Tamil nuance."
+        />
+      )}
+
       {/* Starter Prompt Bar (before first query) */}
       {!response && !loading && (
         <div className="space-y-6">
@@ -364,6 +383,7 @@ export const LearningAssistant: React.FC<LearningAssistantProps> = ({
             character="simps_sensei"
             expression="happy"
             pose="teaching"
+            animationState="wave"
             headline="Welcome! How would you like to learn today?"
             message="Type a word, ask how to pronounce tricky letters like 'th' or 'conscientious', paste a sentence to check grammar, or ask for a mini-story with your study words."
             tamilNote="ஆங்கிலச் சொற்களின் பொருள், உச்சரிப்பு, இலக்கணம் மற்றும் கதை வழி கற்றல் அனைத்தையும் எளிமையாகக் கேட்டுப் பழகலாம்."

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Network, Search } from 'lucide-react';
+import { Network, Search } from 'lucide-react';
 import { ApiRequestError, wordConnectionsApi } from '../lib/api';
+import { playSoundCue } from '../lib/soundFeedback';
 import type { WordConnectionGraph, WordConnectionNode } from '../shared/types';
+import { AnimeEnvironmentLayer, SimpsLoadingState } from './AnimeEnvironments';
 
 interface WordConnectionMapProps {
   initialWord?: string;
@@ -34,6 +36,7 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
     const clean = targetWord.trim();
     if (!clean) {
       setError('Enter a word to explore its connections.');
+      playSoundCue('error');
       return;
     }
     setError('');
@@ -55,6 +58,7 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
       } else {
         setError(err instanceof Error ? err.message : 'Unable to map word connections right now.');
       }
+      playSoundCue('error');
     } finally {
       setLoading(false);
     }
@@ -68,101 +72,106 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-[#E6E2D8] dark:border-slate-800 bg-white dark:bg-[#141926] p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <Network className="h-5 w-5 text-[#6246EA] dark:text-[#9D8DF1]" />
-              <h2 className="font-display text-2xl font-extrabold text-[#161E35] dark:text-white">
-                Word Connection Explorer
-              </h2>
+      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-4">
+        <AnimeEnvironmentLayer environment="dictionary" />
+        <div className="relative z-10 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <Network className="h-5 w-5 text-[var(--accent-primary)] dark:text-[#C4B5FD]" />
+                <h2 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
+                  Word Connection Explorer
+                </h2>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Click any connected node to reveal its own relationships and trace a Word Journey.
+              </p>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Click any connected node to reveal its own relationships and trace a Word Journey.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 text-xs">
-            {['Happy', 'Create', 'Courage', 'Light'].map((seed) => (
-              <button
-                key={seed}
-                type="button"
-                onClick={() => void loadGraph(seed)}
-                className="font-semibold text-[#6246EA] dark:text-[#9D8DF1] hover:underline"
-              >
-                {seed}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void loadGraph(query);
-          }}
-          className="flex gap-2"
-        >
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Map connections for a word (e.g., Happy, Create, Wander)..."
-              className="w-full rounded-xl border border-[#E6E2D8] dark:border-slate-700 bg-[#FAF8F4] dark:bg-slate-900 pl-10 pr-4 py-2.5 text-sm text-[#161E35] dark:text-slate-100"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="rounded-xl bg-[#6246EA] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#5237d4] disabled:opacity-60 whitespace-nowrap"
-          >
-            {loading ? 'Mapping...' : 'Map Word'}
-          </button>
-        </form>
-
-        {journeyTrail.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-            <span className="font-semibold text-[#161E35]">Word Journey:</span>
-            {journeyTrail.map((w, idx) => (
-              <React.Fragment key={`${w}-${idx}`}>
-                {idx > 0 && <span aria-hidden="true">→</span>}
+            <div className="flex flex-wrap gap-2 text-xs">
+              {['Happy', 'Create', 'Courage', 'Light'].map((seed) => (
                 <button
+                  key={seed}
                   type="button"
-                  onClick={() => void loadGraph(w)}
-                  className="font-medium text-[#6246EA] hover:underline"
+                  onClick={() => void loadGraph(seed)}
+                  className="font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD] hover:underline"
                 >
-                  {w}
+                  {seed}
                 </button>
-              </React.Fragment>
-            ))}
+              ))}
+            </div>
           </div>
-        )}
 
-        {error && (
-          <p role="alert" className="text-xs font-medium text-rose-700">
-            {error}
-          </p>
-        )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void loadGraph(query);
+            }}
+            className="flex gap-2"
+          >
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Map connections for a word (e.g., Happy, Create, Wander)..."
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-10 pr-4 py-2.5 text-sm text-[var(--text-primary)]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60 whitespace-nowrap shrink-0"
+            >
+              {loading ? 'Mapping...' : 'Map Word'}
+            </button>
+          </form>
+
+          {journeyTrail.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+              <span className="font-semibold text-[var(--text-primary)]">Word Journey:</span>
+              {journeyTrail.map((w, idx) => (
+                <React.Fragment key={`${w}-${idx}`}>
+                  {idx > 0 && <span aria-hidden="true">→</span>}
+                  <button
+                    type="button"
+                    onClick={() => void loadGraph(w)}
+                    className="font-medium text-[var(--accent-primary)] dark:text-[#C4B5FD] hover:underline"
+                  >
+                    {w}
+                  </button>
+                </React.Fragment>
+              ))}
+            </div>
+          )}
+
+          {error && (
+            <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-300">
+              {error}
+            </p>
+          )}
+        </div>
       </section>
 
       {loading && (
-        <div className="rounded-3xl border border-[#E6E2D8] dark:border-slate-800 bg-white dark:bg-[#141926] p-12 flex flex-col items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <Loader2 className="h-6 w-6 animate-spin text-[#6246EA]" />
-          <span>Mapping clean relationship nodes...</span>
-        </div>
+        <SimpsLoadingState
+          mascot="word_explorer"
+          accentHex="#6D28D9"
+          headline="Mapping relationship network..."
+          subtitle="Connecting synonyms, antonyms, word roots, and Tamil meanings."
+        />
       )}
 
       {graph && !loading && (
         <div className="grid gap-6 lg:grid-cols-12 items-start">
           {/* Interactive Clean Radial Map */}
-          <section className="lg:col-span-8 rounded-3xl border border-[#E6E2D8] dark:border-slate-800 bg-white dark:bg-[#141926] p-5 space-y-4">
+          <section className="lg:col-span-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-3">
                 {Object.entries(RELATION_COLORS).map(([key, cfg]) => (
-                  <span key={key} className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                  <span key={key} className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
                     <span
-                      className="inline-block h-2.5 w-2.5 rounded-full"
+                      className="inline-block h-2.5 w-2.5 rounded-xs"
                       style={{ backgroundColor: cfg.border }}
                     />
                     <span>{cfg.label}</span>
@@ -172,13 +181,13 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
               <button
                 type="button"
                 onClick={() => onExploreFullWord(graph.centerWord)}
-                className="font-semibold text-[#6246EA] dark:text-[#9D8DF1] hover:underline"
+                className="font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD] hover:underline"
               >
                 Open &ldquo;{graph.centerWord}&rdquo; Dossier →
               </button>
             </div>
 
-            <div className="relative overflow-hidden rounded-2xl border border-[#E6E2D8] dark:border-slate-800 bg-[#FAF8F4] dark:bg-slate-900 p-3">
+            <div className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
               <svg
                 viewBox="0 0 680 460"
                 className="w-full h-auto"
@@ -248,7 +257,10 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
                     <g
                       key={node.id}
                       className="cursor-pointer"
-                      onClick={() => setSelectedNode(node)}
+                      onClick={() => {
+                        playSoundCue('tap');
+                        setSelectedNode(node);
+                      }}
                     >
                       <rect
                         x={cx - width / 2}
@@ -278,50 +290,52 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
           </section>
 
           {/* Inspector Card */}
-          <aside className="lg:col-span-4 rounded-3xl border border-[#E6E2D8] dark:border-slate-800 bg-white dark:bg-[#141926] p-5 space-y-4">
+          <aside className="lg:col-span-4 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 space-y-4">
             <div>
-              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Center Word</p>
-              <h3 className="font-display text-2xl font-extrabold text-[#161E35] dark:text-white">
+              <p className="text-xs font-semibold text-[var(--text-muted)]">Center Word</p>
+              <h3 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
                 {graph.centerWord}
               </h3>
-              <p className="text-sm font-semibold text-[#6246EA] dark:text-[#9D8DF1] mt-0.5">{graph.centerTamil}</p>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{graph.centerMeaning}</p>
+              <p className="font-tamil text-sm font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD] mt-0.5">
+                {graph.centerTamil}
+              </p>
+              <p className="text-xs text-[var(--text-secondary)] mt-1">{graph.centerMeaning}</p>
             </div>
 
-            <div className="rounded-xl bg-[#FAF8F4] dark:bg-slate-900 border border-[#E6E2D8] dark:border-slate-800 p-3 text-xs text-slate-700 dark:text-slate-300">
-              <strong className="text-[#161E35] dark:text-white">Root / Origin Link: </strong>
+            <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-3 text-xs text-[var(--text-secondary)]">
+              <strong className="text-[var(--text-primary)]">Root / Origin Link: </strong>
               {graph.rootInfo}
             </div>
 
             {selectedNode ? (
-              <div className="rounded-2xl border border-[#6246EA]/30 bg-[#EDE9FE]/30 dark:bg-[#6246EA]/15 p-4 space-y-2.5">
-                <p className="text-[11px] font-bold text-[#6246EA] dark:text-[#9D8DF1]">
+              <div className="rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] p-4 space-y-2.5">
+                <p className="text-[11px] font-bold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
                   {RELATION_COLORS[selectedNode.relation]?.label || selectedNode.relation}
                 </p>
-                <h4 className="font-display text-xl font-bold text-[#161E35] dark:text-white">
+                <h4 className="font-display text-xl font-bold text-[var(--text-primary)]">
                   {selectedNode.word}
                 </h4>
-                <p className="text-xs font-semibold text-[#161E35] dark:text-slate-200">{selectedNode.tamil}</p>
-                <p className="text-xs text-slate-600 dark:text-slate-300">{selectedNode.note}</p>
+                <p className="font-tamil text-xs font-semibold text-[var(--text-primary)]">{selectedNode.tamil}</p>
+                <p className="text-xs text-[var(--text-secondary)]">{selectedNode.note}</p>
                 <div className="flex gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => void loadGraph(selectedNode.word)}
-                    className="rounded-xl bg-[#6246EA] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#5237d4]"
+                    className="rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95"
                   >
                     Expand Connections
                   </button>
                   <button
                     type="button"
                     onClick={() => onExploreFullWord(selectedNode.word)}
-                    className="rounded-xl border border-[#E6E2D8] dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-[#161E35] dark:text-slate-100"
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)]"
                   >
                     Open Word
                   </button>
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[var(--text-muted)]">
                 Click any word node in the map to inspect its Tamil gloss, nuance, and expand its connections.
               </p>
             )}

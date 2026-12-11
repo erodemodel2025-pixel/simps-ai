@@ -1543,6 +1543,81 @@ Provide natural, accurate Tamil summary and authentic examples.`;
   return generateStructuredJson<WordEnhanceResult>(SYSTEM_EDU_RULES, prompt, schema);
 }
 
+function buildDeterministicAssistantExplanation(options: {
+  word: string;
+  style: WordAssistantStyle;
+  dictionaryDefinition: string;
+  etymology?: string;
+  synonyms?: string[];
+  sources?: string[];
+  tamilMeaning?: string;
+  tamilExplanation?: string;
+  example?: string;
+  commonMistakes?: string;
+}): WordAssistantResponse {
+  const {
+    word,
+    style,
+    dictionaryDefinition,
+    etymology = '',
+    synonyms = [],
+    sources = ['SIMPS AI Lexicon'],
+    tamilMeaning = '',
+    tamilExplanation = '',
+    example = '',
+    commonMistakes = '',
+  } = options;
+
+  const cleanDef = dictionaryDefinition || `A clear English vocabulary term ("${word}").`;
+  const firstExample = example || `You can use "${word}" naturally when describing ${cleanDef.toLowerCase().replace(/\.$/, '')}.`;
+  const tamilNote =
+    tamilExplanation ||
+    tamilMeaning ||
+    `"${word}" என்பதன் பொருள்: ${cleanDef}`;
+  const memoryHint =
+    commonMistakes ||
+    (etymology
+      ? `Root clue: ${etymology}`
+      : `Picture "${word}" inside a vivid 1-line scene: ${firstExample}`);
+
+  if (style === 'professor') {
+    return {
+      word,
+      style,
+      title: `Nuanced Usage & Origin — ${word}`,
+      content: `${cleanDef}${etymology ? ` History: ${etymology}` : ''}${commonMistakes ? ` Watch out: ${commonMistakes}` : ''}`,
+      simpleMeaning: cleanDef,
+      tamilExplanation: tamilNote,
+      memoryTrick: memoryHint,
+      examples: [firstExample],
+      relatedDistinctions: synonyms.slice(0, 3).map((syn) => ({
+        word: syn,
+        difference: `Closely related to "${word}", though check tone and context before swapping directly.`,
+      })),
+      groundedInSources: sources,
+      disclaimer: 'Grounded in SIMPS AI bilingual dictionary records.',
+    };
+  }
+
+  return {
+    word,
+    style,
+    title:
+      style === 'tamil'
+        ? `${word} — எளிய தமிழ் விளக்கம்`
+        : style === 'funny'
+          ? `Memory Trick for "${word}"`
+          : `Simple Guide to "${word}"`,
+    content: cleanDef,
+    simpleMeaning: cleanDef,
+    tamilExplanation: tamilNote,
+    memoryTrick: memoryHint,
+    examples: [firstExample],
+    groundedInSources: sources,
+    disclaimer: 'Grounded in SIMPS AI bilingual dictionary records.',
+  };
+}
+
 export async function generateWordAssistantExplanation(options: {
   word: string;
   style: WordAssistantStyle;
@@ -1551,6 +1626,10 @@ export async function generateWordAssistantExplanation(options: {
   synonyms?: string[];
   sources?: string[];
   level: StudentLevel;
+  tamilMeaning?: string;
+  tamilExplanation?: string;
+  example?: string;
+  commonMistakes?: string;
 }): Promise<WordAssistantResponse> {
   const {
     word,
@@ -1560,13 +1639,35 @@ export async function generateWordAssistantExplanation(options: {
     synonyms = [],
     sources = ['SIMPS AI'],
     level,
+    tamilMeaning = '',
+    tamilExplanation = '',
+    example = '',
+    commonMistakes = '',
   } = options;
+
+  if (!isAiQuotaAvailable()) {
+    return buildDeterministicAssistantExplanation({
+      word,
+      style,
+      dictionaryDefinition,
+      etymology,
+      synonyms,
+      sources,
+      tamilMeaning,
+      tamilExplanation,
+      example,
+      commonMistakes,
+    });
+  }
 
   const schema = {
     type: Type.OBJECT,
     properties: {
       title: { type: Type.STRING },
       content: { type: Type.STRING },
+      simpleMeaning: { type: Type.STRING },
+      tamilExplanation: { type: Type.STRING },
+      memoryTrick: { type: Type.STRING },
       examples: { type: Type.ARRAY, items: { type: Type.STRING } },
       relatedDistinctions: {
         type: Type.ARRAY,
@@ -1580,54 +1681,76 @@ export async function generateWordAssistantExplanation(options: {
         },
       },
     },
-    required: ['title', 'content', 'examples'],
+    required: ['title', 'content', 'simpleMeaning', 'tamilExplanation', 'memoryTrick', 'examples'],
   };
 
   const styleInstructions: Record<WordAssistantStyle, string> = {
     professor:
-      'Explain as an articulate linguistics professor covering semantic nuance, register, morphology, and precise usage boundaries.',
+      'Advanced mode: give semantic nuance, register, morphology, and usage boundaries clearly without fluff.',
     simple:
-      'Explain in crystal-clear everyday English suitable for a young learner, using short sentences and relatable analogies.',
+      'Simple mode (default): explain in 1–2 short everyday English sentences a student grasps immediately, give 1 strong example, natural Tamil explanation, and a short memory trick.',
     tamil:
-      'Explain thoroughly in natural, clear Tamil script (தமிழ்) with clear phrasing so a Tamil-speaking student grasps every nuance immediately.',
+      'Explain thoroughly in natural, clear Tamil script (தமிழ்) alongside simple English.',
     tanglish:
-      'Explain in friendly, conversational Tanglish (Tamil written cleanly in English letters + helpful Tamil words where natural), matching how bilingual Tamil speakers discuss vocabulary.',
+      'Explain in friendly conversational Tanglish + natural Tamil.',
     funny:
-      'Provide a genuinely clever, memorable, lighthearted explanation and 3 humorous yet grammatically accurate example sentences.',
+      'Give a memorable, lighthearted explanation, memory trick, and 1–2 vivid examples.',
     real_life:
-      'Provide practical real-life workplace, classroom, and everyday conversation explanations and 3 realistic examples.',
+      'Give practical classroom/everyday usage notes and 1–2 realistic examples.',
     origin:
-      'Explain the verified historical evolution and root structure based strictly on the provided etymology; clearly note if any earlier step is unverified.',
+      'Explain the verified root structure strictly from the provided etymology.',
     compare_similar:
-      'Compare this word against 3–4 closely related words (provided synonyms if available) explaining subtle differences in strength, formality, and tone in relatedDistinctions.',
+      'Compare against 3 related words explaining subtle differences in relatedDistinctions.',
   };
 
   const prompt = `Target word: ${wrapUntrustedStudentText(word)} (Student level: "${level}").
 Grounded verified dictionary facts:
 - Definition: ${dictionaryDefinition || 'Looked up in verified lexicon.'}
+- Known Tamil: ${tamilMeaning || tamilExplanation || 'Provide natural Tamil.'}
 - Retrieved Etymology: ${etymology || 'Not retrieved from external etymology database.'}
 - Related Synonyms: ${synonyms.slice(0, 6).join(', ') || 'None specified'}
 
 Task (${style}): ${styleInstructions[style]}
-Do NOT contradict or fabricate verified dictionary facts. Stay grounded and educational.`;
+Keep output concise and educational: return simpleMeaning (1 clear sentence), tamilExplanation (natural Tamil), memoryTrick (1 short memorable tip or root cue), and 1–2 clear examples.`;
 
-  const res = await generateStructuredJson<{
-    title: string;
-    content: string;
-    examples: string[];
-    relatedDistinctions?: { word: string; difference: string }[];
-  }>(SYSTEM_EDU_RULES, prompt, schema);
+  try {
+    const res = await generateStructuredJson<{
+      title: string;
+      content: string;
+      simpleMeaning?: string;
+      tamilExplanation?: string;
+      memoryTrick?: string;
+      examples: string[];
+      relatedDistinctions?: { word: string; difference: string }[];
+    }>(SYSTEM_EDU_RULES, prompt, schema);
 
-  return {
-    word,
-    style,
-    title: res.title,
-    content: res.content,
-    examples: res.examples || [],
-    relatedDistinctions: res.relatedDistinctions,
-    groundedInSources: sources,
-    disclaimer: 'AI learning explanation grounded in retrieved dictionary records.',
-  };
+    return {
+      word,
+      style,
+      title: res.title,
+      content: res.content || res.simpleMeaning || dictionaryDefinition,
+      simpleMeaning: res.simpleMeaning || res.content || dictionaryDefinition,
+      tamilExplanation: res.tamilExplanation || tamilExplanation || tamilMeaning,
+      memoryTrick: res.memoryTrick || commonMistakes,
+      examples: res.examples?.length ? res.examples.slice(0, 2) : example ? [example] : [],
+      relatedDistinctions: res.relatedDistinctions,
+      groundedInSources: sources,
+      disclaimer: 'AI learning explanation grounded in retrieved dictionary records.',
+    };
+  } catch {
+    return buildDeterministicAssistantExplanation({
+      word,
+      style,
+      dictionaryDefinition,
+      etymology,
+      synonyms,
+      sources,
+      tamilMeaning,
+      tamilExplanation,
+      example,
+      commonMistakes,
+    });
+  }
 }
 
 const nanoBananaCache = new Map<string, { expiresAt: number; image: VisualImageItem }>();

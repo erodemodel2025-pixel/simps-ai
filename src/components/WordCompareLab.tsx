@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { GitCompare, Loader2, Sparkles, Wand2 } from 'lucide-react';
 import { compareWordsApi, enhanceWordApi } from '../lib/api';
+import { playSoundCue } from '../lib/soundFeedback';
 import type {
   StudentLevel,
   WordComparisonResult,
   WordEnhanceMode,
   WordEnhanceResult,
 } from '../shared/types';
+import { AnimeEnvironmentLayer, SimpsEmptyState, SimpsLoadingState } from './AnimeEnvironments';
 
 interface WordCompareLabProps {
   level: StudentLevel;
@@ -82,6 +84,7 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
     const words = (wordsList || [wordA, wordB, wordC]).map((w) => w.trim()).filter(Boolean);
     if (words.length < 2) {
       setCompError('Enter at least two words to compare.');
+      playSoundCue('error');
       return;
     }
     setCompError('');
@@ -89,8 +92,10 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
     try {
       const data = await compareWordsApi(words, level);
       setCompResult(data);
+      playSoundCue('success');
     } catch (err) {
       setCompError(err instanceof Error ? err.message : 'Unable to compare these words right now.');
+      playSoundCue('error');
     } finally {
       setCompLoading(false);
     }
@@ -100,6 +105,7 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
     const clean = targetInput.trim();
     if (!clean) {
       setEnhanceError('Please enter a word, phrase, or sentence first.');
+      playSoundCue('error');
       return;
     }
     setEnhanceError('');
@@ -107,8 +113,10 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
     try {
       const data = await enhanceWordApi(targetMode, clean, level);
       setEnhanceResult(data);
+      playSoundCue('success');
     } catch (err) {
       setEnhanceError(err instanceof Error ? err.message : 'Unable to run vocabulary analysis.');
+      playSoundCue('error');
     } finally {
       setEnhanceLoading(false);
     }
@@ -119,15 +127,18 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
   return (
     <div className="space-y-6">
       {/* Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EAE4D7] dark:border-[#242B47] bg-white dark:bg-[#171C31] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
-            onClick={() => setSubTab('compare')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+            onClick={() => {
+              playSoundCue('tap');
+              setSubTab('compare');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               subTab === 'compare'
-                ? 'bg-[#6D28D9] text-white'
-                : 'bg-[#FFFDF7] dark:bg-[#0F1221] text-slate-600 dark:text-slate-300'
+                ? 'bg-[var(--accent-primary)] text-white'
+                : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <GitCompare className="h-3.5 w-3.5" />
@@ -135,11 +146,14 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
           </button>
           <button
             type="button"
-            onClick={() => setSubTab('enhance')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+            onClick={() => {
+              playSoundCue('tap');
+              setSubTab('enhance');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               subTab === 'enhance'
-                ? 'bg-[#6D28D9] text-white'
-                : 'bg-[#FFFDF7] dark:bg-[#0F1221] text-slate-600 dark:text-slate-300'
+                ? 'bg-[var(--accent-primary)] text-white'
+                : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Wand2 className="h-3.5 w-3.5" />
@@ -151,114 +165,148 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
       {/* WORD COMPARISON LAB */}
       {subTab === 'compare' && (
         <div className="space-y-6">
-          <section className="rounded-3xl border border-[#E6E2D8] dark:border-slate-800 bg-white dark:bg-[#141926] p-6 space-y-4">
-            <div>
-              <h2 className="font-display text-2xl font-extrabold text-[#161E35] dark:text-white">
-                Word Comparison Lab
-              </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                Compare intensity, formality, Tamil meaning, and when two words are not exact synonyms.
-              </p>
-            </div>
+          <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-4">
+            <AnimeEnvironmentLayer environment="dictionary" />
+            <div className="relative z-10 space-y-4">
+              <div>
+                <h2 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
+                  Word Comparison Lab
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Compare intensity, formality, Tamil meaning, and when two words are not exact synonyms.
+                </p>
+              </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handleCompare();
-              }}
-              className="grid gap-3 sm:grid-cols-4"
-            >
-              <input
-                type="text"
-                value={wordA}
-                onChange={(e) => setWordA(e.target.value)}
-                placeholder="First word (e.g., Happy)"
-                className="rounded-xl border border-[#E6E2D8] dark:border-slate-700 bg-[#FAF8F4] dark:bg-slate-900 px-3.5 py-2.5 text-sm text-[#161E35] dark:text-slate-100"
-              />
-              <input
-                type="text"
-                value={wordB}
-                onChange={(e) => setWordB(e.target.value)}
-                placeholder="Second word (e.g., Joyful)"
-                className="rounded-xl border border-[#E6E2D8] dark:border-slate-700 bg-[#FAF8F4] dark:bg-slate-900 px-3.5 py-2.5 text-sm text-[#161E35] dark:text-slate-100"
-              />
-              <input
-                type="text"
-                value={wordC}
-                onChange={(e) => setWordC(e.target.value)}
-                placeholder="Third word (optional)"
-                className="rounded-xl border border-[#E6E2D8] dark:border-slate-700 bg-[#FAF8F4] dark:bg-slate-900 px-3.5 py-2.5 text-sm text-[#161E35] dark:text-slate-100"
-              />
-              <button
-                type="submit"
-                disabled={compLoading}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#6246EA] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#5237d4] disabled:opacity-60"
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleCompare();
+                }}
+                className="grid gap-3 sm:grid-cols-4"
               >
-                {compLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GitCompare className="h-4 w-4" />}
-                <span>{compLoading ? 'Comparing...' : 'Compare'}</span>
-              </button>
-            </form>
-
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-              <span>Presets:</span>
-              {COMPARE_PRESETS.map((pair) => (
+                <input
+                  type="text"
+                  value={wordA}
+                  onChange={(e) => setWordA(e.target.value)}
+                  placeholder="First word (e.g., Happy)"
+                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm text-[var(--text-primary)]"
+                />
+                <input
+                  type="text"
+                  value={wordB}
+                  onChange={(e) => setWordB(e.target.value)}
+                  placeholder="Second word (e.g., Joyful)"
+                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm text-[var(--text-primary)]"
+                />
+                <input
+                  type="text"
+                  value={wordC}
+                  onChange={(e) => setWordC(e.target.value)}
+                  placeholder="Third word (optional)"
+                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm text-[var(--text-primary)]"
+                />
                 <button
-                  key={pair.join('-')}
-                  type="button"
-                  onClick={() => {
-                    setWordA(pair[0]);
-                    setWordB(pair[1]);
-                    setWordC(pair[2] || '');
-                    void handleCompare(pair.filter(Boolean) as string[]);
-                  }}
-                  className="font-semibold text-[#6246EA] hover:underline"
+                  type="submit"
+                  disabled={compLoading}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60 whitespace-nowrap shrink-0"
                 >
-                  {pair.filter(Boolean).join(' vs ')}
+                  {compLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GitCompare className="h-4 w-4" />}
+                  <span>{compLoading ? 'Comparing...' : 'Compare'}</span>
                 </button>
-              ))}
-            </div>
+              </form>
 
-            {compError && <p role="alert" className="text-xs font-medium text-rose-700">{compError}</p>}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
+                <span>Presets:</span>
+                {COMPARE_PRESETS.map((pair) => (
+                  <button
+                    key={pair.join('-')}
+                    type="button"
+                    onClick={() => {
+                      setWordA(pair[0]);
+                      setWordB(pair[1]);
+                      setWordC(pair[2] || '');
+                      void handleCompare(pair.filter(Boolean) as string[]);
+                    }}
+                    className="font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD] hover:underline"
+                  >
+                    {pair.filter(Boolean).join(' vs ')}
+                  </button>
+                ))}
+              </div>
+
+              {compError && <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-300">{compError}</p>}
+            </div>
           </section>
 
-          {compResult && (
+          {compLoading && (
+            <SimpsLoadingState
+              mascot="word_explorer"
+              accentHex="#6D28D9"
+              headline="Comparing shades of meaning..."
+              subtitle="Analyzing strength, tone, formality, and Tamil contrast side by side."
+            />
+          )}
+
+          {!compResult && !compLoading && (
+            <SimpsEmptyState
+              variant="magnifying_glass"
+              title="Contrast similar words side by side"
+              description="Discover why words like Happy, Joyful, and Ecstatic differ in emotional intensity and formality."
+              action={
+                <button
+                  type="button"
+                  onClick={() => void handleCompare(['Happy', 'Joyful', 'Ecstatic'])}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white"
+                >
+                  <GitCompare className="h-4 w-4" />
+                  <span>Compare Happy vs Joyful vs Ecstatic</span>
+                </button>
+              }
+            />
+          )}
+
+          {compResult && !compLoading && (
             <section className="space-y-5">
-              <div className="rounded-3xl border border-[#E6E2D8] dark:border-slate-800 bg-white dark:bg-[#141926] p-6 space-y-3">
-                <p className="text-xs font-semibold text-[#6246EA] dark:text-[#9D8DF1]">
+              <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-3">
+                <p className="text-xs font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
                   {compResult.areExactSynonyms
                     ? 'Closely Interchangeable Synonyms'
                     : 'Related Concepts — Not Exact Synonyms in All Contexts'}
                 </p>
-                <p className="text-sm text-[#161E35] dark:text-slate-100 leading-relaxed">{compResult.overview}</p>
-                <p className="text-sm font-medium text-[#6246EA] dark:text-[#9D8DF1]">{compResult.tamilExplanation}</p>
+                <p className="text-sm text-[var(--text-primary)] leading-relaxed">{compResult.overview}</p>
+                <p className="font-tamil text-sm font-medium text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                  {compResult.tamilExplanation}
+                </p>
               </div>
 
               <div className="grid gap-4 md:grid-cols-3">
                 {compResult.comparisonTable.map((item) => (
                   <article
                     key={item.word}
-                    className="rounded-2xl border border-[#E6E2D8] dark:border-slate-800 bg-white dark:bg-[#141926] p-5 space-y-3"
+                    className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 space-y-3"
                   >
                     <div className="flex items-baseline justify-between">
                       <button
                         type="button"
                         onClick={() => onOpenWordExplorer(item.word)}
-                        className="font-display text-xl font-extrabold text-[#161E35] dark:text-white hover:text-[#6246EA]"
+                        className="font-display text-xl font-extrabold text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
                       >
                         {item.word}
                       </button>
-                      <span className="text-xs text-slate-500 dark:text-slate-400">{item.phonetic}</span>
+                      <span className="text-xs font-mono text-[var(--text-muted)]">{item.phonetic}</span>
                     </div>
-                    <p className="text-sm font-semibold text-[#6246EA] dark:text-[#9D8DF1]">{item.tamilMeaning}</p>
-                    <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
-                      <p><strong className="text-[#161E35] dark:text-white">Strength:</strong> {item.intensity}</p>
-                      <p><strong className="text-[#161E35] dark:text-white">Formality:</strong> {item.formality}</p>
-                      <p><strong className="text-[#161E35] dark:text-white">When to use:</strong> {item.bestContext}</p>
+                    <p className="font-tamil text-sm font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                      {item.tamilMeaning}
+                    </p>
+                    <div className="space-y-1 text-xs text-[var(--text-secondary)]">
+                      <p><strong className="text-[var(--text-primary)]">Strength:</strong> {item.intensity}</p>
+                      <p><strong className="text-[var(--text-primary)]">Formality:</strong> {item.formality}</p>
+                      <p><strong className="text-[var(--text-primary)]">When to use:</strong> {item.bestContext}</p>
                     </div>
-                    <p className="text-xs text-slate-700 dark:text-slate-300 border-t border-[#E6E2D8] dark:border-slate-800 pt-2">
+                    <p className="text-xs text-[var(--text-secondary)] border-t border-[var(--border-subtle)] pt-2">
                       {item.nuance}
                     </p>
-                    <p className="rounded-xl bg-[#FAF8F4] dark:bg-slate-900 p-2.5 text-xs italic text-[#161E35] dark:text-slate-200">
+                    <p className="rounded-xl bg-[var(--bg-subtle)] p-2.5 text-xs italic text-[var(--text-primary)]">
                       &ldquo;{item.example}&rdquo;
                     </p>
                   </article>
@@ -272,80 +320,94 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
       {/* WORD ENHANCEMENT STUDIO */}
       {subTab === 'enhance' && (
         <div className="space-y-6">
-          <section className="rounded-3xl border border-[#EAE4D7] dark:border-[#242B47] bg-white dark:bg-[#171C31] p-6 space-y-4">
-            <div>
-              <h2 className="font-display text-2xl font-extrabold text-[#141933] dark:text-white">
-                SIMPS AI Word Nuance Studio
-              </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                Analyze Word DNA, Personality, Contextual Shifts, Perfect Word Finder, or upgrade simple phrases.
-              </p>
-            </div>
+          <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-4">
+            <AnimeEnvironmentLayer environment="vocabulary" />
+            <div className="relative z-10 space-y-4">
+              <div>
+                <h2 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
+                  SIMPS AI Word Nuance Studio
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Analyze Word DNA, Personality, Contextual Shifts, Perfect Word Finder, or upgrade simple phrases.
+                </p>
+              </div>
 
-            <div className="flex flex-wrap gap-2">
-              {ENHANCE_MODES.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    setEnhanceMode(m.id);
-                    setEnhanceInput(m.sample);
-                    setEnhanceResult(null);
-                  }}
-                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition-colors ${
-                    enhanceMode === m.id
-                      ? 'bg-[#EDE9FE] dark:bg-[#6246EA]/25 border-[#6246EA] text-[#6246EA] dark:text-[#9D8DF1]'
-                      : 'bg-[#FAF8F4] dark:bg-slate-800/70 border-[#E6E2D8] dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
+              <div className="flex flex-wrap gap-2">
+                {ENHANCE_MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setEnhanceMode(m.id);
+                      setEnhanceInput(m.sample);
+                      setEnhanceResult(null);
+                    }}
+                    className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+                      enhanceMode === m.id
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--accent-primary)] dark:text-[#C4B5FD]'
+                        : 'bg-[var(--bg-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handleEnhance();
-              }}
-              className="flex flex-col sm:flex-row gap-2.5"
-            >
-              <input
-                type="text"
-                value={enhanceInput}
-                onChange={(e) => setEnhanceInput(e.target.value)}
-                placeholder={activeEnhanceMeta.placeholder}
-                className="flex-1 rounded-xl border border-[#E6E2D8] dark:border-slate-700 bg-[#FAF8F4] dark:bg-slate-900 px-4 py-3 text-sm text-[#161E35] dark:text-slate-100"
-              />
-              <button
-                type="submit"
-                disabled={enhanceLoading}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#6246EA] px-5 py-3 text-xs font-semibold text-white hover:bg-[#5237d4] disabled:opacity-60 whitespace-nowrap"
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleEnhance();
+                }}
+                className="flex flex-col sm:flex-row gap-2.5"
               >
-                {enhanceLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                <span>{enhanceLoading ? 'Analyzing...' : 'Analyze'}</span>
-              </button>
-            </form>
+                <input
+                  type="text"
+                  value={enhanceInput}
+                  onChange={(e) => setEnhanceInput(e.target.value)}
+                  placeholder={activeEnhanceMeta.placeholder}
+                  className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-sm text-[var(--text-primary)]"
+                />
+                <button
+                  type="submit"
+                  disabled={enhanceLoading}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-5 py-3 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60 whitespace-nowrap shrink-0"
+                >
+                  {enhanceLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                  <span>{enhanceLoading ? 'Analyzing...' : 'Analyze'}</span>
+                </button>
+              </form>
 
-            {enhanceError && (
-              <p role="alert" className="text-xs font-medium text-rose-700">{enhanceError}</p>
-            )}
+              {enhanceError && (
+                <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-300">{enhanceError}</p>
+              )}
+            </div>
           </section>
 
-          {enhanceResult && (
-            <section className="rounded-3xl border border-[#E6E2D8] dark:border-slate-800 bg-white dark:bg-[#141926] p-6 space-y-5">
+          {enhanceLoading && (
+            <SimpsLoadingState
+              mascot="word_explorer"
+              accentHex="#FF5A5F"
+              headline="Decoding word nuance & roots..."
+              subtitle="Building morphological roots, intensity alternatives, and register nuances."
+            />
+          )}
+
+          {enhanceResult && !enhanceLoading && (
+            <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-5">
               <div>
-                <h3 className="font-display text-xl font-bold text-[#161E35] dark:text-white">{enhanceResult.title}</h3>
-                <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">{enhanceResult.summary}</p>
-                <p className="mt-1.5 text-sm font-medium text-[#6246EA] dark:text-[#9D8DF1]">{enhanceResult.tamilSummary}</p>
+                <h3 className="font-display text-xl font-bold text-[var(--text-primary)]">{enhanceResult.title}</h3>
+                <p className="mt-1.5 text-sm text-[var(--text-secondary)]">{enhanceResult.summary}</p>
+                <p className="mt-1.5 font-tamil text-sm font-medium text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                  {enhanceResult.tamilSummary}
+                </p>
               </div>
 
               {enhanceResult.rewrittenSentence && (
-                <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-4">
-                  <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4">
+                  <p className="text-xs font-bold text-[#047857] dark:text-[#6EE7B7]">
                     Natural Upgraded Sentence
                   </p>
-                  <p className="mt-1 text-base font-semibold text-[#141933] dark:text-white">
+                  <p className="mt-1 text-base font-semibold text-[var(--text-primary)]">
                     {enhanceResult.rewrittenSentence}
                   </p>
                 </div>
@@ -353,26 +415,17 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
 
               {enhanceResult.wordDna && (
                 <div className="grid gap-3 sm:grid-cols-4">
-                  <div className="rounded-xl bg-[#FFFDF7] dark:bg-[#0F1221] border border-[#EAE4D7] dark:border-[#242B47] p-3 text-xs">
-                    <p className="font-semibold text-[#6D28D9] dark:text-[#A78BFA]">Root</p>
-                    <p className="mt-1 font-bold text-[#141933] dark:text-white">{enhanceResult.wordDna.root}</p>
-                  </div>
-                  <div className="rounded-xl bg-[#FFFDF7] dark:bg-[#0F1221] border border-[#EAE4D7] dark:border-[#242B47] p-3 text-xs">
-                    <p className="font-semibold text-[#06B6D4]">Prefix</p>
-                    <p className="mt-1 font-bold text-[#141933] dark:text-white">
-                      {enhanceResult.wordDna.prefix || 'None'}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#FFFDF7] dark:bg-[#0F1221] border border-[#EAE4D7] dark:border-[#242B47] p-3 text-xs">
-                    <p className="font-semibold text-emerald-700 dark:text-emerald-300">Suffix</p>
-                    <p className="mt-1 font-bold text-[#141933] dark:text-white">
-                      {enhanceResult.wordDna.suffix || 'None'}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#FFFDF7] dark:bg-[#0F1221] border border-[#EAE4D7] dark:border-[#242B47] p-3 text-xs">
-                    <p className="font-semibold text-amber-700 dark:text-amber-300">Origin</p>
-                    <p className="mt-1 font-bold text-[#141933] dark:text-white">{enhanceResult.wordDna.origin}</p>
-                  </div>
+                  {[
+                    { label: 'Root', value: enhanceResult.wordDna.root, color: '#6D28D9' },
+                    { label: 'Prefix', value: enhanceResult.wordDna.prefix || 'None', color: '#0891B2' },
+                    { label: 'Suffix', value: enhanceResult.wordDna.suffix || 'None', color: '#10B981' },
+                    { label: 'Origin', value: enhanceResult.wordDna.origin, color: '#D97706' },
+                  ].map((dna) => (
+                    <div key={dna.label} className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-3 text-xs">
+                      <p className="font-semibold" style={{ color: dna.color }}>{dna.label}</p>
+                      <p className="mt-1 font-bold text-[var(--text-primary)]">{dna.value}</p>
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -381,10 +434,10 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
                   {enhanceResult.personalityTraits.map((pt, i) => (
                     <div
                       key={i}
-                      className="rounded-xl bg-[#FFFDF7] dark:bg-[#0F1221] border border-[#EAE4D7] dark:border-[#242B47] p-4"
+                      className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-4"
                     >
-                      <p className="text-sm font-bold text-[#6D28D9] dark:text-[#A78BFA]">{pt.trait}</p>
-                      <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">{pt.reason}</p>
+                      <p className="text-sm font-bold text-[var(--accent-primary)] dark:text-[#C4B5FD]">{pt.trait}</p>
+                      <p className="mt-1 text-xs text-[var(--text-secondary)]">{pt.reason}</p>
                     </div>
                   ))}
                 </div>
@@ -395,25 +448,25 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
                   {enhanceResult.alternatives.map((alt, i) => (
                     <div
                       key={i}
-                      className="rounded-2xl bg-[#FFFDF7] dark:bg-[#0F1221] border border-[#EAE4D7] dark:border-[#242B47] p-4 space-y-1.5"
+                      className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-4 space-y-1.5"
                     >
                       <div className="flex items-baseline justify-between">
                         <button
                           type="button"
                           onClick={() => onOpenWordExplorer(alt.word)}
-                          className="font-display text-lg font-bold text-[#141933] dark:text-white hover:text-[#6D28D9] dark:hover:text-[#A78BFA]"
+                          className="font-display text-lg font-bold text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
                         >
                           {alt.word}
                         </button>
-                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                        <span className="text-xs text-[var(--text-muted)]">
                           {alt.intensity} · {alt.tone}
                         </span>
                       </div>
-                      <p className="text-xs font-semibold text-[#6D28D9] dark:text-[#A78BFA]">
+                      <p className="font-tamil text-xs font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
                         {alt.tamilMeaning}
                       </p>
-                      <p className="text-xs text-slate-700 dark:text-slate-300">{alt.whenToUse}</p>
-                      <p className="text-xs italic text-slate-600 dark:text-slate-400">&ldquo;{alt.example}&rdquo;</p>
+                      <p className="text-xs text-[var(--text-secondary)]">{alt.whenToUse}</p>
+                      <p className="text-xs italic text-[var(--text-muted)]">&ldquo;{alt.example}&rdquo;</p>
                     </div>
                   ))}
                 </div>
@@ -424,14 +477,14 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
                   {enhanceResult.contextShifts.map((cs, i) => (
                     <div
                       key={i}
-                      className="rounded-2xl bg-[#FFFDF7] dark:bg-[#0F1221] border border-[#EAE4D7] dark:border-[#242B47] p-4 space-y-1"
+                      className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-4 space-y-1"
                     >
-                      <p className="text-xs font-bold text-[#06B6D4]">{cs.context}</p>
-                      <p className="text-sm font-medium text-[#141933] dark:text-white">{cs.meaning}</p>
-                      <p className="text-xs font-semibold text-[#6D28D9] dark:text-[#A78BFA]">
+                      <p className="text-xs font-bold text-[#0891B2] dark:text-[#67E8F9]">{cs.context}</p>
+                      <p className="text-sm font-medium text-[var(--text-primary)]">{cs.meaning}</p>
+                      <p className="font-tamil text-xs font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
                         {cs.tamilMeaning}
                       </p>
-                      <p className="text-xs italic text-slate-600 dark:text-slate-400">&ldquo;{cs.sentence}&rdquo;</p>
+                      <p className="text-xs italic text-[var(--text-muted)]">&ldquo;{cs.sentence}&rdquo;</p>
                     </div>
                   ))}
                 </div>

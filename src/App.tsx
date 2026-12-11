@@ -1,17 +1,17 @@
-import React, { useEffect, useState } from 'react';
-import { AnimatePresence } from 'motion/react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { AboutPage } from './components/AboutPage';
 import { ContactPage } from './components/ContactPage';
 import { Footer, type AppRoute } from './components/Footer';
 import { HomePage } from './components/HomePage';
-import { LearningAssistant } from './components/LearningAssistant';
-import { Navbar } from './components/Navbar';
+import { MascotVisibilityProvider } from './components/MascotVisibilityContext';
+import { MobileBottomNav, Navbar } from './components/Navbar';
+import { PersonalizationDrawer } from './components/PersonalizationDrawer';
 import { PrivacyPage } from './components/PrivacyPage';
-import { ReverseDictionary } from './components/ReverseDictionary';
 import { SplashScreen } from './components/SplashScreen';
-import { StoryWeaverStudio } from './components/StoryWeaverStudio';
-import { WordExplorer } from './components/WordExplorer';
-import { WordLab, type LabToolId } from './components/WordLab';
+import type { LabToolId } from './components/WordLab';
+import { SimpsLoadingState } from './components/AnimeEnvironments';
+import { configureSoundFeedback, playSoundCue } from './lib/soundFeedback';
 import {
   applyThemeClass,
   clearAllResearchData,
@@ -29,6 +29,23 @@ import type {
   UserPreferences,
 } from './shared/types';
 
+// Lazy-loaded heavy studios for fast initial homepage render
+const WordExplorer = lazy(() =>
+  import('./components/WordExplorer').then((m) => ({ default: m.WordExplorer }))
+);
+const LearningAssistant = lazy(() =>
+  import('./components/LearningAssistant').then((m) => ({ default: m.LearningAssistant }))
+);
+const StoryWeaverStudio = lazy(() =>
+  import('./components/StoryWeaverStudio').then((m) => ({ default: m.StoryWeaverStudio }))
+);
+const ReverseDictionary = lazy(() =>
+  import('./components/ReverseDictionary').then((m) => ({ default: m.ReverseDictionary }))
+);
+const WordLab = lazy(() =>
+  import('./components/WordLab').then((m) => ({ default: m.WordLab }))
+);
+
 export default function App() {
   const [showSplash, setShowSplash] = useState<boolean>(() => {
     try {
@@ -39,6 +56,7 @@ export default function App() {
   });
 
   const [route, setRoute] = useState<AppRoute>('home');
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const [explorerQuery, setExplorerQuery] = useState<string>('');
   const [storySeedWords, setStorySeedWords] = useState<string[] | undefined>(undefined);
   const [activeLabTool, setActiveLabTool] = useState<LabToolId>('curations');
@@ -50,7 +68,12 @@ export default function App() {
 
   useEffect(() => {
     savePreferences(prefs);
-    applyThemeClass(prefs.theme);
+    applyThemeClass(prefs.theme, {
+      animationIntensity: prefs.animationIntensity,
+      fontScale: prefs.fontScale,
+      accentPreference: prefs.accentPreference,
+    });
+    configureSoundFeedback(Boolean(prefs.soundEnabled), prefs.soundVolume ?? 0.45);
   }, [prefs]);
 
   useEffect(() => {
@@ -74,8 +97,12 @@ export default function App() {
   const handleToggleTheme = () => {
     setPrefs((prev) => ({
       ...prev,
-      theme: prev.theme === 'dark' ? 'light' : 'dark',
+      theme: prev.theme === 'dark' || prev.theme === 'anime' ? 'light' : 'dark',
     }));
+  };
+
+  const handleUpdatePrefs = (patch: Partial<UserPreferences>) => {
+    setPrefs((prev) => ({ ...prev, ...patch }));
   };
 
   const handleExploreInput = (query: string) => {
@@ -143,6 +170,7 @@ export default function App() {
 
   const handleRecordPronunciation = () => {
     if (!activeProfile.trackingEnabled) return;
+    playSoundCue('complete');
     setPrefs((prev) => ({
       ...prev,
       pronunciationSessionsCompleted: (prev.pronunciationSessionsCompleted || 0) + 1,
@@ -185,6 +213,7 @@ export default function App() {
     difficultyFeedback: 'easy' | 'moderate' | 'challenging',
     confidence: 1 | 2 | 3 | 4 | 5
   ) => {
+    playSoundCue('success');
     setPrefs((prev) => {
       const existingList = prev.savedReviewCards || [];
       const updated = existingList.map((card) =>
@@ -200,6 +229,7 @@ export default function App() {
   };
 
   const handleSaveRecord = (record: AnniyanCaseRecord) => {
+    playSoundCue('bookmark');
     setSavedRecords((prev) =>
       [record, ...prev.filter((r) => r.word.toLowerCase() !== record.word.toLowerCase())].slice(0, 50)
     );
@@ -210,6 +240,7 @@ export default function App() {
   };
 
   const handleCompleteGrammarTopic = (topicId: string) => {
+    playSoundCue('complete');
     setPrefs((prev) => {
       if (prev.grammarTopicsCompleted.includes(topicId)) return prev;
       return {
@@ -220,6 +251,7 @@ export default function App() {
   };
 
   const handleReadingCompleted = () => {
+    playSoundCue('complete');
     setPrefs((prev) => ({
       ...prev,
       readingCompleted: prev.readingCompleted + 1,
@@ -235,101 +267,139 @@ export default function App() {
     }));
   };
 
+  const transitionDuration =
+    prefs.animationIntensity === 'off'
+      ? 0
+      : prefs.animationIntensity === 'reduced'
+        ? 0.08
+        : 0.18;
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFDF7] dark:bg-[#0F1221] text-[#141933] dark:text-slate-100 transition-colors">
-      <AnimatePresence>{showSplash && <SplashScreen onComplete={handleDismissSplash} />}</AnimatePresence>
+    <MascotVisibilityProvider
+      visibility={prefs.mascotVisibility || 'full'}
+      onChangeVisibility={(v) => handleUpdatePrefs({ mascotVisibility: v })}
+    >
+      <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] transition-colors">
+        <AnimatePresence>{showSplash && <SplashScreen onComplete={handleDismissSplash} />}</AnimatePresence>
 
-      <Navbar
-        currentRoute={route}
-        theme={prefs.theme}
-        onToggleTheme={handleToggleTheme}
-        onNavigate={navigate}
-      />
+        <Navbar
+          currentRoute={route}
+          theme={prefs.theme}
+          onToggleTheme={handleToggleTheme}
+          onOpenPreferences={() => setPrefsOpen(true)}
+          onNavigate={navigate}
+        />
 
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-        {route === 'home' && (
-          <HomePage
-            onExploreInput={handleExploreInput}
-            onOpenRoute={navigate}
-            onOpenLabTool={handleOpenLabTool}
-          />
-        )}
-
-        {route === 'explore' && (
-          <WordExplorer
-            level={prefs.level}
-            initialQuery={explorerQuery}
-            preferredAccent={activeProfile.preferredAccent}
-            isSavedForReview={(w) =>
-              (prefs.savedReviewCards || []).some((c) => c.word.toLowerCase() === w.toLowerCase())
+        <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-7 sm:px-6 sm:py-9">
+          <Suspense
+            fallback={
+              <SimpsLoadingState
+                headline="Entering Studio..."
+                subtitle="Preparing your workspace environment."
+              />
             }
-            onSaveForReview={handleSaveReviewCard}
-            onTeachInStory={handleOpenStoryWithWords}
-            onPracticeRecorded={handleRecordPronunciation}
-            onRecordSearch={handleRecordSearch}
-            onWordExplored={handleWordExplored}
-          />
-        )}
+          >
+            <motion.div
+              key={route}
+              initial={{ opacity: 0, y: transitionDuration > 0 ? 6 : 0 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: transitionDuration, ease: 'easeOut' }}
+            >
+              {route === 'home' && (
+                <HomePage
+                  searchHistory={prefs.searchHistory}
+                  onExploreInput={handleExploreInput}
+                  onOpenRoute={navigate}
+                  onOpenLabTool={handleOpenLabTool}
+                />
+              )}
 
-        {route === 'assistant' && (
-          <LearningAssistant
-            level={prefs.level}
-            profile={activeProfile}
-            savedReviewCards={prefs.savedReviewCards || []}
-            wordsExplored={prefs.wordsExplored}
-            pronunciationSessionsCompleted={prefs.pronunciationSessionsCompleted || 0}
-            onUpdateProfile={handleUpdateLearningProfile}
-            onSaveReviewCard={handleSaveReviewCard}
-            onReviewFeedback={handleReviewFeedback}
-            onClearLocalData={handleClearAllData}
-            onExploreWord={handleExploreInput}
-            onOpenStoryWithWords={handleOpenStoryWithWords}
-            onRecordPronunciation={handleRecordPronunciation}
-          />
-        )}
+              {route === 'explore' && (
+                <WordExplorer
+                  level={prefs.level}
+                  initialQuery={explorerQuery}
+                  recentSearches={prefs.searchHistory}
+                  preferredAccent={activeProfile.preferredAccent}
+                  isSavedForReview={(w) =>
+                    (prefs.savedReviewCards || []).some((c) => c.word.toLowerCase() === w.toLowerCase())
+                  }
+                  onSaveForReview={handleSaveReviewCard}
+                  onTeachInStory={handleOpenStoryWithWords}
+                  onPracticeRecorded={handleRecordPronunciation}
+                  onRecordSearch={handleRecordSearch}
+                  onWordExplored={handleWordExplored}
+                />
+              )}
 
-        {route === 'story' && (
-          <StoryWeaverStudio
-            level={prefs.level}
-            accent={activeProfile.preferredAccent}
-            initialWords={storySeedWords}
-            onExploreWord={handleExploreInput}
-          />
-        )}
+              {route === 'assistant' && (
+                <LearningAssistant
+                  level={prefs.level}
+                  profile={activeProfile}
+                  savedReviewCards={prefs.savedReviewCards || []}
+                  wordsExplored={prefs.wordsExplored}
+                  pronunciationSessionsCompleted={prefs.pronunciationSessionsCompleted || 0}
+                  onUpdateProfile={handleUpdateLearningProfile}
+                  onSaveReviewCard={handleSaveReviewCard}
+                  onReviewFeedback={handleReviewFeedback}
+                  onClearLocalData={handleClearAllData}
+                  onExploreWord={handleExploreInput}
+                  onOpenStoryWithWords={handleOpenStoryWithWords}
+                  onRecordPronunciation={handleRecordPronunciation}
+                />
+              )}
 
-        {route === 'reverse' && (
-          <ReverseDictionary
-            level={prefs.level}
-            savedRecords={savedRecords}
-            onSaveRecord={handleSaveRecord}
-            onDeleteRecord={handleDeleteRecord}
-            onExploreWord={handleExploreInput}
-          />
-        )}
+              {route === 'story' && (
+                <StoryWeaverStudio
+                  level={prefs.level}
+                  accent={activeProfile.preferredAccent}
+                  initialWords={storySeedWords}
+                  onExploreWord={handleExploreInput}
+                />
+              )}
 
-        {route === 'wordlab' && (
-          <WordLab
-            activeTool={activeLabTool}
-            onSelectTool={setActiveLabTool}
-            level={prefs.level}
-            onLevelChange={handleLevelChange}
-            completedGrammarTopics={prefs.grammarTopicsCompleted}
-            onCompleteGrammarTopic={handleCompleteGrammarTopic}
-            onReadingCompleted={handleReadingCompleted}
-            onOpenWordExplorer={handleExploreInput}
-            onOpenReverse={() => navigate('reverse')}
-          />
-        )}
+              {route === 'reverse' && (
+                <ReverseDictionary
+                  level={prefs.level}
+                  savedRecords={savedRecords}
+                  onSaveRecord={handleSaveRecord}
+                  onDeleteRecord={handleDeleteRecord}
+                  onExploreWord={handleExploreInput}
+                />
+              )}
 
-        {route === 'about' && <AboutPage onNavigate={navigate} />}
+              {route === 'wordlab' && (
+                <WordLab
+                  activeTool={activeLabTool}
+                  onSelectTool={setActiveLabTool}
+                  level={prefs.level}
+                  onLevelChange={handleLevelChange}
+                  completedGrammarTopics={prefs.grammarTopicsCompleted}
+                  onCompleteGrammarTopic={handleCompleteGrammarTopic}
+                  onReadingCompleted={handleReadingCompleted}
+                  onOpenWordExplorer={handleExploreInput}
+                  onOpenReverse={() => navigate('reverse')}
+                />
+              )}
 
-        {route === 'privacy' && <PrivacyPage onClearAllData={handleClearAllData} />}
+              {route === 'about' && <AboutPage onNavigate={navigate} />}
 
-        {route === 'contact' && <ContactPage onNavigate={navigate} />}
-      </main>
+              {route === 'privacy' && <PrivacyPage onClearAllData={handleClearAllData} />}
 
-      <Footer onNavigate={navigate} />
-    </div>
+              {route === 'contact' && <ContactPage onNavigate={navigate} />}
+            </motion.div>
+          </Suspense>
+        </main>
+
+        <Footer onNavigate={navigate} />
+        <MobileBottomNav currentRoute={route} onNavigate={navigate} />
+
+        <PersonalizationDrawer
+          open={prefsOpen}
+          prefs={prefs}
+          onClose={() => setPrefsOpen(false)}
+          onUpdatePrefs={handleUpdatePrefs}
+        />
+      </div>
+    </MascotVisibilityProvider>
   );
 }
-

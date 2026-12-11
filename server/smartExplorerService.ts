@@ -210,7 +210,9 @@ async function resolveStageADossier(
       ? [...libraryVisuals.items, ...conceptualItems].slice(0, 4)
       : conceptualItems;
 
-  const multipleMeanings =
+  const primaryDefClean = full.shortDefinition.trim().toLowerCase().replace(/[.]+$/, '');
+  const seenMeanings = new Set<string>();
+  const rawMultipleMeanings =
     curated?.multipleMeanings && curated.multipleMeanings.length > 0
       ? curated.multipleMeanings
       : full.allPartsOfSpeech.flatMap((group) =>
@@ -221,10 +223,17 @@ async function resolveStageADossier(
             tamilMeaning:
               verifiedTamil.senses?.find(
                 (s) => s.partOfSpeech.toLowerCase() === group.partOfSpeech.toLowerCase()
-              )?.tamilMeaning || verifiedTamil.tamilMeaning,
+              )?.tamilMeaning || '',
             example: def.example || '',
           }))
         );
+
+  const multipleMeanings = rawMultipleMeanings.filter((m) => {
+    const norm = m.englishMeaning.trim().toLowerCase().replace(/[.]+$/, '');
+    if (!norm || seenMeanings.has(norm)) return false;
+    seenMeanings.add(norm);
+    return curated?.multipleMeanings?.length ? true : norm !== primaryDefClean;
+  });
 
   const partialDossier: WordExplorationResult = {
     word: full.word,

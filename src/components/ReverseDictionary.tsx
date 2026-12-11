@@ -16,13 +16,15 @@ import {
   investigateReverseApi,
   smartExploreSearchApi,
 } from '../lib/api';
+import { playSoundCue } from '../lib/soundFeedback';
 import { isSpeechSupported, speakText } from '../lib/speech';
 import type {
   AnniyanCaseRecord,
   AnniyanInvestigationResult,
   StudentLevel,
 } from '../shared/types';
-import { CloudThinkerSVG, ExplorerPipSVG } from './SimpsMascots';
+import { AnimeEnvironmentLayer, SimpsEmptyState, SimpsLoadingState } from './AnimeEnvironments';
+import { MascotSprite } from './AnimeMascotSystem';
 
 interface ReverseDictionaryProps {
   level: StudentLevel;
@@ -110,6 +112,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
     const clean = clueText.trim();
     if (!clean) {
       setError('Describe an idea, feeling, action, or situation to find the exact word.');
+      playSoundCue('error');
       return;
     }
 
@@ -121,6 +124,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
     try {
       const data = await investigateReverseApi(clean, level);
       setResult(data);
+      playSoundCue('success');
     } catch (err) {
       if (err instanceof ApiRequestError && (err.status === 429 || err.status === 503)) {
         try {
@@ -161,6 +165,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
             setFallbackNotice(
               'Live AI deep lookup is currently resting, so SIMPS AI matched your description using our curated bilingual concept index.'
             );
+            playSoundCue('success');
             setLoading(false);
             return;
           }
@@ -174,6 +179,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
           ? err.message
           : 'Unable to match that description right now. Please try a clearer phrase.'
       );
+      playSoundCue('error');
     } finally {
       setLoading(false);
     }
@@ -181,6 +187,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
 
   const handleSaveRecord = () => {
     if (!result) return;
+    playSoundCue('bookmark');
     onSaveRecord({
       id: `${result.caseNumber}-${Date.now()}`,
       caseNumber: result.caseNumber,
@@ -204,172 +211,203 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       {/* Header & Input Stage */}
-      <section className="rounded-3xl border border-[#EAE4D7] dark:border-[#242B47] bg-white dark:bg-[#171C31] p-6 sm:p-8 shadow-xs space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-[#EAE4D7] dark:border-[#242B47] pb-5">
-          <div>
-            <p className="text-xs font-semibold text-[#FF5A5F]">Meaning-to-Word Finder</p>
-            <h1 className="mt-1 font-display text-3xl sm:text-4xl font-extrabold text-[#141933] dark:text-white">
-              Reverse Dictionary
-            </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              Know what you want to say, but forgot the word? Describe it in English, தமிழ், or Tanglish.
-            </p>
-          </div>
+      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 shadow-xs">
+        <AnimeEnvironmentLayer environment="dictionary" />
+        <div className="relative z-10 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#FF5A5F]">
+                Meaning-to-Word Finder
+              </p>
+              <h1 className="mt-1 font-display text-3xl sm:text-4xl font-extrabold text-[var(--text-primary)]">
+                Reverse Dictionary
+              </h1>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                Know what you want to say, but forgot the word? Describe it in English, தமிழ், or Tanglish.
+              </p>
+            </div>
 
-          <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
-            {(
-              [
-                { id: 'find', label: 'Find Word' },
-                { id: 'notebook', label: `Saved Clues (${savedRecords.length})` },
-                { id: 'detective', label: 'Clue Studies' },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id)}
-                className={`whitespace-nowrap shrink-0 rounded-xl px-3.5 py-2 transition-colors ${
-                  activeTab === t.id
-                    ? 'bg-[#6D28D9] text-white'
-                    : 'border border-[#EAE4D7] dark:border-[#242B47] bg-[#FFFDF7] dark:bg-[#0F1221] text-slate-700 dark:text-slate-300 hover:border-[#6D28D9]'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* TAB 1: FIND WORD FROM MEANING */}
-        {activeTab === 'find' && (
-          <div className="space-y-4">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void runReverseLookup();
-              }}
-              className="rounded-2xl border-2 border-[#EAE4D7] dark:border-[#242B47] bg-[#FFFDF7] dark:bg-[#0F1221] p-4 sm:p-5 space-y-3 focus-within:border-[#6D28D9]"
-            >
-              <label
-                htmlFor="reverse-clue-input"
-                className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
-              >
-                Describe the feeling, person, object, or situation
-              </label>
-              <textarea
-                id="reverse-clue-input"
-                rows={3}
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  if (error) setError('');
-                }}
-                placeholder="e.g. Someone who loves books, Pleasant smell after rain, அல்லது தமிழில் விளக்கவும்..."
-                className="w-full rounded-xl border border-[#EAE4D7] dark:border-[#242B47] bg-white dark:bg-[#171C31] px-4 py-3 text-sm sm:text-base text-[#141933] dark:text-white placeholder:text-slate-400 focus:border-[#6D28D9] focus:outline-none"
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-semibold text-slate-500 dark:text-slate-400">Try:</span>
-                  {SAMPLE_CLUES.slice(0, 3).map((sample) => (
-                    <button
-                      key={sample}
-                      type="button"
-                      onClick={() => {
-                        setQuery(sample);
-                        void runReverseLookup(sample);
-                      }}
-                      className="rounded-lg border border-[#EAE4D7] dark:border-[#242B47] bg-white dark:bg-[#171C31] px-2.5 py-1 font-medium text-[#141933] dark:text-slate-200 hover:border-[#6D28D9] hover:text-[#6D28D9]"
-                    >
-                      {sample}
-                    </button>
-                  ))}
-                </div>
-
+            <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
+              {(
+                [
+                  { id: 'find', label: 'Find Word' },
+                  { id: 'notebook', label: `Saved Clues (${savedRecords.length})` },
+                  { id: 'detective', label: 'Clue Studies' },
+                ] as const
+              ).map((t) => (
                 <button
-                  type="submit"
-                  disabled={loading}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#6D28D9] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#5B21B6] disabled:opacity-60 whitespace-nowrap shrink-0"
-                >
-                  {loading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <FileSearch className="h-4 w-4" />
-                  )}
-                  <span>{loading ? 'Searching meanings...' : 'Find Exact Word'}</span>
-                </button>
-              </div>
-            </form>
-
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-              <span className="font-semibold text-[#6D28D9] dark:text-[#A78BFA]">
-                Tamil / Tanglish starters:
-              </span>
-              {SAMPLE_CLUES.slice(3).map((sample) => (
-                <button
-                  key={sample}
+                  key={t.id}
                   type="button"
                   onClick={() => {
-                    setQuery(sample);
-                    void runReverseLookup(sample);
+                    playSoundCue('tap');
+                    setActiveTab(t.id);
                   }}
-                  className="underline decoration-slate-400 hover:text-[#6D28D9] dark:hover:text-white"
+                  className={`whitespace-nowrap shrink-0 rounded-xl px-3.5 py-2 transition-colors ${
+                    activeTab === t.id
+                      ? 'bg-[var(--accent-primary)] text-white'
+                      : 'border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]'
+                  }`}
                 >
-                  {sample}
+                  {t.label}
                 </button>
               ))}
             </div>
-
-            {error && (
-              <div
-                role="alert"
-                className="flex items-center gap-3 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs text-rose-700 dark:text-rose-200"
-              >
-                <CloudThinkerSVG className="h-10 w-10 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
           </div>
-        )}
+
+          {/* TAB 1: FIND WORD FROM MEANING */}
+          {activeTab === 'find' && (
+            <div className="space-y-4">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void runReverseLookup();
+                }}
+                className="rounded-2xl border-2 border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 sm:p-5 space-y-3 focus-within:border-[var(--accent-primary)]"
+              >
+                <label
+                  htmlFor="reverse-clue-input"
+                  className="block text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]"
+                >
+                  Describe the feeling, person, object, or situation
+                </label>
+                <textarea
+                  id="reverse-clue-input"
+                  rows={3}
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    if (error) setError('');
+                  }}
+                  placeholder="e.g. Someone who loves books, Pleasant smell after rain, அல்லது தமிழில் விளக்கவும்..."
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-sm sm:text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-semibold text-[var(--text-muted)]">Try:</span>
+                    {SAMPLE_CLUES.slice(0, 3).map((sample) => (
+                      <button
+                        key={sample}
+                        type="button"
+                        onClick={() => {
+                          setQuery(sample);
+                          void runReverseLookup(sample);
+                        }}
+                        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                      >
+                        {sample}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-bold text-white hover:opacity-95 disabled:opacity-60 whitespace-nowrap shrink-0"
+                  >
+                    {loading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <FileSearch className="h-4 w-4" />
+                    )}
+                    <span>{loading ? 'Searching meanings...' : 'Find Exact Word'}</span>
+                  </button>
+                </div>
+              </form>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+                <span className="font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                  Tamil / Tanglish starters:
+                </span>
+                {SAMPLE_CLUES.slice(3).map((sample) => (
+                  <button
+                    key={sample}
+                    type="button"
+                    onClick={() => {
+                      setQuery(sample);
+                      void runReverseLookup(sample);
+                    }}
+                    className="underline decoration-current/40 hover:text-[var(--accent-primary)]"
+                  >
+                    {sample}
+                  </button>
+                ))}
+              </div>
+
+              {error && (
+                <div
+                  role="alert"
+                  className="flex items-center gap-3 rounded-2xl border border-rose-300/60 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-200"
+                >
+                  <MascotSprite
+                    character="word_explorer"
+                    animationState="confused"
+                    className="w-12 h-14 shrink-0"
+                  />
+                  <span>{error}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* LOADING STATE */}
       {activeTab === 'find' && loading && (
-        <section className="rounded-3xl border border-[#EAE4D7] dark:border-[#242B47] bg-white dark:bg-[#171C31] p-8 flex flex-col items-center text-center gap-3">
-          <ExplorerPipSVG className="w-24 h-24" />
-          <h2 className="font-display text-lg font-bold text-[#141933] dark:text-white">
-            Matching your description to exact English words...
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Checking English nuance, natural Tamil equivalents, and related concepts.
-          </p>
-        </section>
+        <SimpsLoadingState
+          mascot="word_explorer"
+          accentHex="#6D28D9"
+          headline="Matching your description to exact English words..."
+          subtitle="Checking English nuance, natural Tamil equivalents, and related concepts."
+        />
+      )}
+
+      {/* EMPTY STATE */}
+      {activeTab === 'find' && !result && !loading && (
+        <SimpsEmptyState
+          variant="magnifying_glass"
+          title="Have the meaning on the tip of your tongue?"
+          description="Describe any object, feeling, or situation in English, Tamil, or Tanglish and Word Explorer will uncover the exact word."
+          action={
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('Someone who loves books');
+                void runReverseLookup('Someone who loves books');
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white"
+            >
+              <FileSearch className="h-4 w-4" />
+              <span>Try &ldquo;Someone who loves books&rdquo;</span>
+            </button>
+          }
+        />
       )}
 
       {/* CLEAN EDITORIAL RESULT CARD */}
       {activeTab === 'find' && result && !loading && (
-        <article className="rounded-3xl border border-[#EAE4D7] dark:border-[#242B47] bg-white dark:bg-[#171C31] p-6 sm:p-8 shadow-xs space-y-6">
+        <article className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 shadow-xs space-y-6">
           {fallbackNotice && (
-            <p className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+            <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-2.5 text-xs text-[var(--text-primary)]">
               {fallbackNotice}
             </p>
           )}
 
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[#EAE4D7] dark:border-[#242B47] pb-5">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
             <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                <span className="font-semibold text-[#6D28D9] dark:text-[#A78BFA]">
+              <p className="text-xs font-medium text-[var(--text-muted)]">
+                <span className="font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
                   Best Word Match
                 </span>{' '}
                 · <span className="capitalize">{result.partOfSpeech}</span>
                 {result.detectedLanguage ? ` · Input: ${result.detectedLanguage}` : ''}
               </p>
 
-              <h2 className="mt-2 font-editorial text-4xl sm:text-5xl font-bold text-[#141933] dark:text-white">
+              <h2 className="mt-2 font-editorial text-4xl sm:text-5xl font-bold text-[var(--text-primary)]">
                 {result.bestMatch}
               </h2>
               {(result.phonetic || result.ipa) && (
-                <p className="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1 font-mono text-xs text-[var(--text-muted)]">
                   {result.phonetic} {result.ipa && result.ipa !== result.phonetic ? `· ${result.ipa}` : ''}
                 </p>
               )}
@@ -379,57 +417,57 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
               type="button"
               onClick={() => speakText(result.bestMatch, { rate: 'normal' })}
               disabled={!isSpeechSupported()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE4D7] dark:border-[#242B47] bg-[#FFFDF7] dark:bg-[#0F1221] px-4 py-2 text-xs font-semibold text-[#141933] dark:text-white hover:border-[#6D28D9] self-start disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)] self-start disabled:opacity-50"
             >
-              <Volume2 className="h-4 w-4 text-[#6D28D9]" />
+              <Volume2 className="h-4 w-4 text-[var(--cat-speaking)]" />
               <span>Pronounce</span>
             </button>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
             <div className="space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 Simple English Meaning
               </p>
-              <p className="text-base text-[#141933] dark:text-slate-100 leading-relaxed">
+              <p className="text-base text-[var(--text-primary)] leading-relaxed">
                 {result.exactMeaning || result.englishDefinition}
               </p>
             </div>
             <div className="space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#A78BFA]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[#C4B5FD]">
                 தமிழ் பொருள்
               </p>
-              <p className="text-lg font-bold text-[#141933] dark:text-white">
+              <p className="font-tamil text-lg font-bold text-[var(--text-primary)]">
                 {result.tamilMeaning}
               </p>
             </div>
           </div>
 
-          <div className="border-t border-[#EAE4D7] dark:border-[#242B47] pt-5 space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+          <div className="border-t border-[var(--border-subtle)] pt-5 space-y-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#047857] dark:text-[#6EE7B7]">
               Why This Word Fits Your Idea
             </h3>
-            <p className="text-sm text-[#141933] dark:text-slate-200 leading-relaxed">
+            <p className="text-sm text-[var(--text-primary)] leading-relaxed max-w-[65ch]">
               {result.whyItMatches}
             </p>
             {result.usageDifferences && (
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-[var(--text-secondary)]">
                 <strong>Nuance note:</strong> {result.usageDifferences}
               </p>
             )}
           </div>
 
           {result.examples?.length > 0 && (
-            <div className="border-t border-[#EAE4D7] dark:border-[#242B47] pt-5 space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="border-t border-[var(--border-subtle)] pt-5 space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 In Natural Sentences
               </h3>
-              <ol className="divide-y divide-[#EAE4D7] dark:divide-[#242B47]">
+              <ol className="divide-y divide-[var(--border-subtle)]">
                 {result.examples.slice(0, 3).map((ex, i) => (
                   <li key={i} className="py-2.5 first:pt-0 last:pb-0 text-sm space-y-1">
-                    <p className="text-[#141933] dark:text-slate-100">{ex.sentence}</p>
+                    <p className="text-[var(--text-primary)]">{ex.sentence}</p>
                     {ex.tamilTranslation && (
-                      <p className="text-xs text-[#6D28D9] dark:text-[#A78BFA]">
+                      <p className="font-tamil text-xs text-[var(--accent-primary)] dark:text-[#C4B5FD]">
                         {ex.tamilTranslation}
                       </p>
                     )}
@@ -440,8 +478,8 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
           )}
 
           {result.alternateSuspects?.length > 0 && (
-            <div className="border-t border-[#EAE4D7] dark:border-[#242B47] pt-5 space-y-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="border-t border-[var(--border-subtle)] pt-5 space-y-2.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 Other Words You Might Mean
               </h3>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -450,33 +488,33 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
                     key={alt.word}
                     type="button"
                     onClick={() => onExploreWord(alt.word)}
-                    className="rounded-2xl border border-[#EAE4D7] dark:border-[#242B47] bg-[#FFFDF7] dark:bg-[#0F1221] p-4 text-left hover:border-[#6D28D9] transition-colors space-y-1"
+                    className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-left hover:border-[var(--accent-primary)] transition-colors space-y-1"
                   >
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-display text-lg font-bold text-[#141933] dark:text-white">
+                      <span className="font-display text-lg font-bold text-[var(--text-primary)]">
                         {alt.word}
                       </span>
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                      <span className="text-xs text-[var(--text-muted)]">
                         {alt.partOfSpeech}
                       </span>
                     </div>
                     {alt.tamilMeaning && (
-                      <p className="text-xs font-medium text-[#6D28D9] dark:text-[#A78BFA]">
+                      <p className="font-tamil text-xs font-medium text-[var(--accent-primary)] dark:text-[#C4B5FD]">
                         {alt.tamilMeaning}
                       </p>
                     )}
-                    <p className="text-xs text-slate-600 dark:text-slate-400">{alt.nuance}</p>
+                    <p className="text-xs text-[var(--text-secondary)]">{alt.nuance}</p>
                   </button>
                 ))}
               </div>
             </div>
           )}
 
-          <div className="flex flex-wrap gap-2.5 border-t border-[#EAE4D7] dark:border-[#242B47] pt-5">
+          <div className="flex flex-wrap gap-2.5 border-t border-[var(--border-subtle)] pt-5">
             <button
               type="button"
               onClick={() => onExploreWord(result.bestMatch)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#6D28D9] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#5B21B6]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-white hover:opacity-95"
             >
               <Compass className="h-3.5 w-3.5" />
               <span>See Full Visual Meaning</span>
@@ -484,7 +522,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
             <button
               type="button"
               onClick={handleSaveRecord}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE4D7] dark:border-[#242B47] bg-[#FFFDF7] dark:bg-[#0F1221] px-4 py-2.5 text-xs font-semibold text-[#141933] dark:text-white hover:border-[#6D28D9]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
             >
               <FolderPlus className="h-3.5 w-3.5 text-[#FF5A5F]" />
               <span>{savedToast ? 'Saved to Clues Notebook' : 'Save Clue Note'}</span>
@@ -495,7 +533,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
                 setResult(null);
                 setQuery('');
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE4D7] dark:border-[#242B47] px-4 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#141933] dark:hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-4 py-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>New Search</span>
@@ -506,37 +544,39 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
 
       {/* TAB 2: SAVED CLUES NOTEBOOK */}
       {activeTab === 'notebook' && (
-        <section className="rounded-3xl border border-[#EAE4D7] dark:border-[#242B47] bg-white dark:bg-[#171C31] p-6 sm:p-8 space-y-5">
+        <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <BookOpen className="h-5 w-5 text-[#6D28D9]" />
-                <h2 className="font-display text-2xl font-bold text-[#141933] dark:text-white">
+                <BookOpen className="h-5 w-5 text-[var(--accent-primary)]" />
+                <h2 className="font-display text-2xl font-bold text-[var(--text-primary)]">
                   Saved Clue Notes
                 </h2>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-[var(--text-secondary)]">
                 Your personal list of descriptions and exact English words saved during exploration.
               </p>
             </div>
             <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
               <input
                 type="text"
                 value={notebookFilter}
                 onChange={(e) => setNotebookFilter(e.target.value)}
                 placeholder="Filter saved clues..."
-                className="w-full rounded-xl border border-[#EAE4D7] dark:border-[#242B47] bg-[#FFFDF7] dark:bg-[#0F1221] pl-9 pr-3 py-2 text-xs text-[#141933] dark:text-white placeholder:text-slate-400"
+                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-9 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               />
             </div>
           </div>
 
           {filteredRecords.length === 0 ? (
-            <div className="rounded-2xl border border-[#EAE4D7] dark:border-[#242B47] bg-[#FFFDF7] dark:bg-[#0F1221] p-8 text-center text-xs text-slate-500 dark:text-slate-400">
-              No saved clue notes yet. Describe an idea and click &ldquo;Save Clue Note&rdquo;.
-            </div>
+            <SimpsEmptyState
+              variant="bookshelf"
+              title="No saved clue notes yet"
+              description="Describe an idea in Reverse Dictionary and click Save Clue Note to keep words you discover."
+            />
           ) : (
-            <div className="divide-y divide-[#EAE4D7] dark:divide-[#242B47]">
+            <div className="divide-y divide-[var(--border-subtle)]">
               {filteredRecords.map((rec) => (
                 <article
                   key={rec.id}
@@ -547,16 +587,16 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
                       <button
                         type="button"
                         onClick={() => onExploreWord(rec.word)}
-                        className="font-display text-xl font-bold text-[#141933] dark:text-white hover:text-[#6D28D9]"
+                        className="font-display text-xl font-bold text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
                       >
                         {rec.word}
                       </button>
-                      <span className="text-xs font-medium text-[#6D28D9] dark:text-[#A78BFA]">
+                      <span className="font-tamil text-xs font-medium text-[var(--accent-primary)] dark:text-[#C4B5FD]">
                         {rec.tamilMeaning}
                       </span>
-                      <span className="text-xs text-slate-400">{rec.date}</span>
+                      <span className="text-xs text-[var(--text-muted)] tabular-nums">{rec.date}</span>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                    <p className="text-xs text-[var(--text-secondary)]">
                       <strong>Clue:</strong> &ldquo;{rec.description}&rdquo; — {rec.englishDefinition}
                     </p>
                   </div>
@@ -565,7 +605,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
                     <button
                       type="button"
                       onClick={() => onExploreWord(rec.word)}
-                      className="rounded-lg border border-[#EAE4D7] dark:border-[#242B47] px-3 py-1.5 text-xs font-semibold text-[#141933] dark:text-slate-200 hover:border-[#6D28D9]"
+                      className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
                     >
                       Explore
                     </button>
@@ -573,7 +613,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
                       type="button"
                       onClick={() => onDeleteRecord(rec.id)}
                       aria-label={`Delete clue note for ${rec.word}`}
-                      className="rounded-lg border border-[#EAE4D7] dark:border-[#242B47] p-1.5 text-slate-400 hover:text-rose-500"
+                      className="rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:text-rose-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -587,24 +627,24 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
 
       {/* TAB 3: CLUE STUDIES */}
       {activeTab === 'detective' && (
-        <section className="rounded-3xl border border-[#EAE4D7] dark:border-[#242B47] bg-white dark:bg-[#171C31] p-6 sm:p-8 space-y-5">
+        <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
           <div>
             <p className="text-xs font-semibold text-[#FF5A5F]">{study.code}</p>
-            <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[#141933] dark:text-white">
+            <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
               Reverse Clue Studies
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-[var(--text-secondary)]">
               See how three everyday clues point cleanly to one sharp English word.
             </p>
           </div>
 
-          <ol className="divide-y divide-[#EAE4D7] dark:divide-[#242B47]">
+          <ol className="divide-y divide-[var(--border-subtle)]">
             {study.clues.map((clue, idx) => (
               <li
                 key={idx}
-                className="py-3 first:pt-0 last:pb-0 text-sm text-[#141933] dark:text-slate-200"
+                className="py-3 first:pt-0 last:pb-0 text-sm text-[var(--text-primary)]"
               >
-                <span className="font-mono text-xs font-bold text-[#6D28D9] dark:text-[#A78BFA] mr-2">
+                <span className="font-mono text-xs font-bold text-[var(--accent-primary)] dark:text-[#C4B5FD] mr-2 tabular-nums">
                   0{idx + 1}.
                 </span>
                 {clue}
@@ -615,35 +655,38 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
           {!revealedStudy ? (
             <button
               type="button"
-              onClick={() => setRevealedStudy(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#6D28D9] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#5B21B6]"
+              onClick={() => {
+                playSoundCue('tap');
+                setRevealedStudy(true);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-bold text-white hover:opacity-95"
             >
               <Eye className="h-4 w-4" />
               <span>Reveal Word &amp; Explanation</span>
             </button>
           ) : (
-            <div className="border-t border-[#EAE4D7] dark:border-[#242B47] pt-5 space-y-3">
+            <div className="border-t border-[var(--border-subtle)] pt-5 space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex flex-wrap items-baseline gap-2.5">
-                  <span className="font-editorial text-3xl font-bold text-[#141933] dark:text-white">
+                  <span className="font-editorial text-3xl font-bold text-[var(--text-primary)]">
                     {study.word}
                   </span>
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-semibold text-[var(--text-muted)]">
                     {study.partOfSpeech}
                   </span>
                 </div>
-                <span className="text-sm font-semibold text-[#6D28D9] dark:text-[#A78BFA]">
+                <span className="font-tamil text-sm font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
                   {study.tamilMeaning}
                 </span>
               </div>
-              <p className="text-sm text-[#141933] dark:text-slate-200 leading-relaxed">
+              <p className="text-sm text-[var(--text-primary)] leading-relaxed">
                 {study.explanation}
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => onExploreWord(study.word)}
-                  className="rounded-xl bg-[#6D28D9] px-4 py-2 text-xs font-semibold text-white hover:bg-[#5B21B6]"
+                  className="rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white hover:opacity-95"
                 >
                   Explore {study.word}
                 </button>
@@ -653,7 +696,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
                     setStudyIdx((i) => (i + 1) % WORKED_CLUE_EXAMPLES.length);
                     setRevealedStudy(false);
                   }}
-                  className="rounded-xl border border-[#EAE4D7] dark:border-[#242B47] bg-white dark:bg-[#171C31] px-4 py-2 text-xs font-semibold text-[#141933] dark:text-white hover:border-[#6D28D9]"
+                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
                 >
                   Next Clue Study
                 </button>

@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
-import { GitBranch, Loader2, Sparkles } from 'lucide-react';
+import { ArrowRight, GitBranch, Loader2, Sparkles, Volume2 } from 'lucide-react';
 import { analyzeSVOApi } from '../lib/api';
-import type { StudentLevel, SVOAnalysisResult, TokenRole } from '../shared/types';
+import { playSoundCue } from '../lib/soundFeedback';
+import { isSpeechSupported, speakText } from '../lib/speech';
+import type { StudentLevel, SVOAnalysisResult, SVOToken, TokenRole } from '../shared/types';
+import { AnimeEnvironmentLayer, SimpsEmptyState, SimpsLoadingState } from './AnimeEnvironments';
+import { MascotTeachingPanel } from './AnimeMascotSystem';
 
 interface SVODecoderProps {
   level: StudentLevel;
@@ -15,23 +19,86 @@ const SAMPLE_SENTENCES = [
   'The letter was written by the teacher.',
 ];
 
-const ROLE_STYLES: Record<TokenRole, { bg: string; border: string; text: string }> = {
-  subject: { bg: 'bg-[#6246EA]/10', border: 'border-[#6246EA]/40', text: 'text-[#6246EA]' },
-  helping_verb: { bg: 'bg-[#3977FF]/10', border: 'border-[#3977FF]/40', text: 'text-[#3977FF]' },
-  main_verb: { bg: 'bg-[#3977FF]/15', border: 'border-[#3977FF]/50', text: 'text-[#1c56d9]' },
-  object: { bg: 'bg-[#20C9B0]/15', border: 'border-[#20C9B0]/50', text: 'text-[#0e8f7c]' },
-  complement: { bg: 'bg-[#FFD166]/25', border: 'border-[#FFD166]/70', text: 'text-[#946600]' },
-  adjective: { bg: 'bg-indigo-50', border: 'border-indigo-200', text: 'text-indigo-700' },
-  adverb: { bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800' },
-  preposition: { bg: 'bg-slate-100', border: 'border-slate-300', text: 'text-slate-700' },
-  conjunction: { bg: 'bg-rose-50', border: 'border-rose-200', text: 'text-rose-700' },
-  determiner: { bg: 'bg-slate-50', border: 'border-slate-200', text: 'text-slate-600' },
-  other: { bg: 'bg-slate-50', border: 'border-slate-200', text: 'text-slate-600' },
+const ROLE_STYLES: Record<TokenRole, { bg: string; border: string; text: string; bar: string }> = {
+  subject: {
+    bg: 'bg-[#6D28D9]/10 dark:bg-[#6D28D9]/20',
+    border: 'border-[#6D28D9]/40',
+    text: 'text-[#6D28D9] dark:text-[#C4B5FD]',
+    bar: '#6D28D9',
+  },
+  helping_verb: {
+    bg: 'bg-[#0891B2]/10 dark:bg-[#0891B2]/20',
+    border: 'border-[#0891B2]/40',
+    text: 'text-[#0E7490] dark:text-[#67E8F9]',
+    bar: '#0891B2',
+  },
+  main_verb: {
+    bg: 'bg-[#2563EB]/12 dark:bg-[#2563EB]/22',
+    border: 'border-[#2563EB]/45',
+    text: 'text-[#1D4ED8] dark:text-[#93C5FD]',
+    bar: '#2563EB',
+  },
+  object: {
+    bg: 'bg-[#10B981]/12 dark:bg-[#10B981]/20',
+    border: 'border-[#10B981]/45',
+    text: 'text-[#047857] dark:text-[#6EE7B7]',
+    bar: '#10B981',
+  },
+  complement: {
+    bg: 'bg-[#D97706]/15 dark:bg-[#D97706]/25',
+    border: 'border-[#D97706]/45',
+    text: 'text-[#B45309] dark:text-[#FCD34D]',
+    bar: '#D97706',
+  },
+  adjective: {
+    bg: 'bg-[#6366F1]/10 dark:bg-[#6366F1]/20',
+    border: 'border-[#6366F1]/35',
+    text: 'text-[#4338CA] dark:text-[#A5B4FC]',
+    bar: '#6366F1',
+  },
+  adverb: {
+    bg: 'bg-[#F59E0B]/12 dark:bg-[#F59E0B]/20',
+    border: 'border-[#F59E0B]/40',
+    text: 'text-[#B45309] dark:text-[#FCD34D]',
+    bar: '#F59E0B',
+  },
+  preposition: {
+    bg: 'bg-[var(--bg-subtle)]',
+    border: 'border-[var(--border-subtle)]',
+    text: 'text-[var(--text-secondary)]',
+    bar: '#64748B',
+  },
+  conjunction: {
+    bg: 'bg-[#FF5A5F]/12 dark:bg-[#FF5A5F]/20',
+    border: 'border-[#FF5A5F]/40',
+    text: 'text-[#E11D48] dark:text-[#FDA4AF]',
+    bar: '#FF5A5F',
+  },
+  determiner: {
+    bg: 'bg-[var(--bg-subtle)]',
+    border: 'border-[var(--border-subtle)]',
+    text: 'text-[var(--text-muted)]',
+    bar: '#94A3B8',
+  },
+  other: {
+    bg: 'bg-[var(--bg-subtle)]',
+    border: 'border-[var(--border-subtle)]',
+    text: 'text-[var(--text-muted)]',
+    bar: '#94A3B8',
+  },
 };
+
+function resolveTenseZone(tenseLabel: string): 'past' | 'present' | 'future' {
+  const lower = tenseLabel.toLowerCase();
+  if (lower.includes('past')) return 'past';
+  if (lower.includes('future') || lower.includes('will')) return 'future';
+  return 'present';
+}
 
 export const SVODecoder: React.FC<SVODecoderProps> = ({ level }) => {
   const [sentence, setSentence] = useState('The student reads a book.');
   const [result, setResult] = useState<SVOAnalysisResult | null>(null);
+  const [selectedToken, setSelectedToken] = useState<SVOToken | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -39,204 +106,378 @@ export const SVODecoder: React.FC<SVODecoderProps> = ({ level }) => {
     const cleaned = targetSentence.trim();
     if (!cleaned) {
       setError('Please enter a sentence to decode.');
+      playSoundCue('error');
       return;
     }
     setError('');
     setLoading(true);
+    setSelectedToken(null);
     try {
       const data = await analyzeSVOApi(cleaned, level);
       setResult(data);
+      playSoundCue('success');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to analyze this sentence.');
+      playSoundCue('error');
     } finally {
       setLoading(false);
     }
   };
 
+  const tenseZone = result ? resolveTenseZone(result.tense) : 'present';
+
   return (
-    <div className="space-y-8">
-      <section className="rounded-2xl border border-[#E6E2D8] bg-white p-6 sm:p-8">
-        <div className="flex items-center gap-2.5 mb-2">
-          <GitBranch className="h-5 w-5 text-[#20C9B0]" />
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#161E35]">
-            SVO Sentence Decoder
-          </h1>
-        </div>
-        <p className="text-sm text-slate-600">
-          Break down any English sentence into Subject, Verb, Object, complements, modifiers, tense, and Tamil roles.
-        </p>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleAnalyze();
-          }}
-          className="mt-5 flex flex-col sm:flex-row gap-3"
-        >
-          <input
-            type="text"
-            value={sentence}
-            onChange={(e) => setSentence(e.target.value)}
-            placeholder="Enter a sentence (e.g., The student reads a book.)"
-            className="flex-1 rounded-xl border border-[#E6E2D8] bg-[#FAF8F4] px-4 py-3 text-base text-[#161E35] focus:border-[#6246EA] focus:bg-white focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#6246EA] px-6 py-3 text-sm font-semibold text-white hover:bg-[#5237d4] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
-          >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            <span>{loading ? 'Decoding...' : 'Decode Sentence'}</span>
-          </button>
-        </form>
-
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-slate-500">
-          <span>Try examples:</span>
-          {SAMPLE_SENTENCES.map((sample) => (
-            <button
-              key={sample}
-              type="button"
-              onClick={() => {
-                setSentence(sample);
-                void handleAnalyze(sample);
-              }}
-              className="font-medium text-[#3977FF] hover:underline"
-            >
-              {sample}
-            </button>
-          ))}
-        </div>
-
-        {error && (
-          <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-            {error}
+    <div className="space-y-7">
+      {/* Studio Hero with Grammar Backdrop */}
+      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 shadow-xs">
+        <AnimeEnvironmentLayer environment="grammar" />
+        <div className="relative z-10 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--cat-grammar)] dark:text-[#C4B5FD]">
+                <GitBranch className="h-4 w-4" />
+                <span>Visual Grammar Studio</span>
+              </div>
+              <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+                SVO Sentence Decoder
+              </h1>
+              <p className="mt-1 text-sm text-[var(--text-secondary)] max-w-2xl">
+                Break any sentence into color-coded Subject, Verb, Object, Tense Timeline, and Tamil word-order flow.
+              </p>
+            </div>
           </div>
-        )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleAnalyze();
+            }}
+            className="flex flex-col sm:flex-row gap-3"
+          >
+            <input
+              type="text"
+              value={sentence}
+              onChange={(e) => setSentence(e.target.value)}
+              placeholder="Enter a sentence (e.g., The student reads a book.)"
+              className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-base text-[var(--text-primary)] focus:border-[var(--cat-grammar)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-6 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              <span>{loading ? 'Decoding...' : 'Decode Sentence'}</span>
+            </button>
+          </form>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--text-muted)]">
+            <span className="font-semibold">Try examples:</span>
+            {SAMPLE_SENTENCES.map((sample) => (
+              <button
+                key={sample}
+                type="button"
+                onClick={() => {
+                  setSentence(sample);
+                  void handleAnalyze(sample);
+                }}
+                className="font-medium text-[var(--accent-primary)] dark:text-[#C4B5FD] hover:underline text-left"
+              >
+                {sample}
+              </button>
+            ))}
+          </div>
+
+          {error && (
+            <div role="alert" className="rounded-xl border border-rose-300/60 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-200">
+              {error}
+            </div>
+          )}
+        </div>
       </section>
 
-      {result && (
+      {loading && (
+        <SimpsLoadingState
+          mascot="grammar_guardian"
+          accentHex="#6D28D9"
+          headline="Mapping sentence blueprint..."
+          subtitle="Identifying Subject, Verb, Object, tense position on the timeline, and Tamil word-order links."
+        />
+      )}
+
+      {!result && !loading && (
+        <SimpsEmptyState
+          variant="begin_journey"
+          title="Decode any English sentence visually"
+          description="Click any example sentence above or type your own to reveal interactive SVO blocks, tense timeline, and English → Tamil structure flow."
+          action={
+            <button
+              type="button"
+              onClick={() => void handleAnalyze(sentence)}
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>Decode &ldquo;{sentence}&rdquo;</span>
+            </button>
+          }
+        />
+      )}
+
+      {result && !loading && (
         <div className="space-y-6">
-          {/* Pattern Overview & Color-Coded Token Diagram */}
-          <section className="rounded-2xl border border-[#E6E2D8] bg-white p-6 sm:p-8">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          {/* Pattern Overview & Interactive Color-Coded Token Diagram */}
+          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold text-slate-500">
-                  Pattern: <strong className="text-[#6246EA]">{result.pattern}</strong> · {result.tense} ·{' '}
-                  {result.sentenceType}
+                <p className="text-xs font-semibold text-[var(--text-muted)]">
+                  Pattern <strong className="text-[var(--accent-primary)] dark:text-[#C4B5FD]">{result.pattern}</strong>
+                  {' · '}
+                  <span>{result.tense}</span>
+                  {' · '}
+                  <span>{result.sentenceType}</span>
                 </p>
-                <h2 className="font-display text-xl font-bold text-[#161E35] mt-1">
-                  Interactive Sentence Structure Diagram
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] mt-1">
+                  Interactive Sentence Blueprint
                 </h2>
               </div>
+              {isSpeechSupported() && (
+                <button
+                  type="button"
+                  onClick={() => speakText(result.sentence, { rate: 'normal' })}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                >
+                  <Volume2 className="h-3.5 w-3.5 text-[var(--cat-speaking)]" />
+                  <span>Listen</span>
+                </button>
+              )}
             </div>
 
-            {/* Color-coded Token Blocks */}
-            <div className="flex flex-wrap gap-3 rounded-2xl bg-[#FAF8F4] border border-[#E6E2D8] p-5">
+            {/* Role Legend */}
+            <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
+              {[
+                { label: 'Subject', color: '#6D28D9' },
+                { label: 'Verb', color: '#2563EB' },
+                { label: 'Object', color: '#10B981' },
+                { label: 'Complement / Modifier', color: '#D97706' },
+              ].map((legend) => (
+                <span key={legend.label} className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-xs" style={{ backgroundColor: legend.color }} />
+                  <span>{legend.label}</span>
+                </span>
+              ))}
+            </div>
+
+            {/* Color-coded Token Blocks (Interactive) */}
+            <div className="flex flex-wrap items-stretch gap-2.5 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-4 sm:p-5">
               {result.tokens.map((tok, i) => {
                 const style = ROLE_STYLES[tok.role] || ROLE_STYLES.other;
+                const isSelected = selectedToken === tok;
                 return (
-                  <div
-                    key={i}
-                    className={`rounded-xl border px-3.5 py-2.5 ${style.bg} ${style.border}`}
-                  >
-                    <p className={`text-base font-bold ${style.text}`}>{tok.text}</p>
-                    <p className="mt-1 text-[11px] font-semibold text-slate-700">{tok.label}</p>
-                    <p className="text-[11px] text-slate-500">{tok.tamilLabel}</p>
-                  </div>
+                  <React.Fragment key={`${tok.text}-${i}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoundCue('tap');
+                        setSelectedToken(isSelected ? null : tok);
+                      }}
+                      className={`text-left rounded-xl border px-3.5 py-2.5 transition-all duration-150 hover:-translate-y-0.5 ${style.bg} ${style.border} ${
+                        isSelected ? 'ring-2 ring-[var(--accent-primary)]' : ''
+                      }`}
+                    >
+                      <p className={`text-base font-bold ${style.text}`}>{tok.text}</p>
+                      <p className="mt-1 text-[11px] font-semibold text-[var(--text-primary)]">{tok.label}</p>
+                      <p className="font-tamil text-[11px] text-[var(--text-muted)]">{tok.tamilLabel}</p>
+                    </button>
+                    {i < result.tokens.length - 1 && (
+                      <span className="self-center text-[var(--text-muted)] opacity-50 hidden sm:inline" aria-hidden="true">
+                        →
+                      </span>
+                    )}
+                  </React.Fragment>
                 );
               })}
             </div>
 
+            {selectedToken && (
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[var(--text-primary)]">
+                  <strong>&ldquo;{selectedToken.text}&rdquo;</strong> acts as{' '}
+                  <strong className="text-[var(--accent-primary)] dark:text-[#C4B5FD]">{selectedToken.label}</strong>
+                </span>
+                <span className="font-tamil text-[var(--text-secondary)]">
+                  தமிழ்: {selectedToken.tamilLabel}
+                </span>
+              </div>
+            )}
+
+            {/* Visual Tense Timeline */}
+            <div className="border-t border-[var(--border-subtle)] pt-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Visual Tense Timeline
+                </span>
+                <span className="text-xs font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                  Active Tense: {result.tense}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 items-center rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-3.5">
+                {(['past', 'present', 'future'] as const).map((zone) => {
+                  const active = tenseZone === zone;
+                  const label = zone === 'past' ? 'Past Time' : zone === 'present' ? 'Present / General' : 'Future Time';
+                  return (
+                    <div
+                      key={zone}
+                      className={`rounded-xl px-3 py-2 text-center transition-colors ${
+                        active
+                          ? 'bg-[var(--accent-primary)] text-white font-semibold'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      <div className="text-xs">{label}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             {!result.hasObject && result.noObjectReason && (
-              <div className="mt-4 rounded-xl border border-[#FFD166]/60 bg-[#FFD166]/15 p-4 text-sm text-[#161E35]">
+              <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-[var(--text-primary)]">
                 <strong className="font-semibold">Why there is no direct object:</strong>{' '}
                 {result.noObjectReason}
               </div>
             )}
 
-            <p className="mt-4 text-sm text-slate-700 leading-relaxed">
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[68ch]">
               {result.structureExplanation}
             </p>
           </section>
 
-          {/* SVO Core + Grammar Parts + Tamil Breakdown */}
+          {/* Visual Word-Order Bridge: English SVO vs Tamil SOV */}
+          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-4">
+            <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+              Word Order Comparison · English SVO vs Tamil SOV
+            </h3>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-4 space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#93C5FD]">
+                  English Word Order (S → V → O)
+                </p>
+                <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                  <span>{result.components.subject || 'You'}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                  <span className="text-[#2563EB] dark:text-[#93C5FD]">
+                    {[result.components.helpingVerb, result.components.mainVerb].filter(Boolean).join(' ') || 'Verb'}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                  <span className="text-[#10B981]">
+                    {result.components.object || result.components.complement || 'Completion'}
+                  </span>
+                </div>
+              </div>
+              <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-4 space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                  தமிழ் சொல் வரிசை (S → O → V)
+                </p>
+                <p className="font-tamil text-sm font-semibold text-[var(--text-primary)]">
+                  {result.tamilBreakdown.fullMeaningTamil}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* Detected Components + Tamil Guide */}
           <section className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-[#E6E2D8] bg-white p-6">
-              <h3 className="font-display text-lg font-bold text-[#161E35] mb-4">
+            <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6">
+              <h3 className="font-display text-lg font-bold text-[var(--text-primary)] mb-4">
                 Detected Sentence Components
               </h3>
-              <dl className="space-y-2.5 text-sm">
-                <div className="flex justify-between gap-4 border-b border-[#E6E2D8] pb-2">
-                  <dt className="text-slate-500">Subject</dt>
-                  <dd className="font-semibold text-[#6246EA] text-right">
+              <dl className="divide-y divide-[var(--border-subtle)] text-sm">
+                <div className="flex justify-between gap-4 py-2.5 first:pt-0">
+                  <dt className="text-[var(--text-muted)]">Subject</dt>
+                  <dd className="font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD] text-right">
                     {result.components.subject || 'Implied (You)'}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-4 border-b border-[#E6E2D8] pb-2">
-                  <dt className="text-slate-500">Helping Verb</dt>
-                  <dd className="font-semibold text-[#3977FF] text-right">
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-[var(--text-muted)]">Helping Verb</dt>
+                  <dd className="font-semibold text-[#0891B2] dark:text-[#67E8F9] text-right">
                     {result.components.helpingVerb || 'None'}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-4 border-b border-[#E6E2D8] pb-2">
-                  <dt className="text-slate-500">Main Verb</dt>
-                  <dd className="font-semibold text-[#1c56d9] text-right">
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-[var(--text-muted)]">Main Verb</dt>
+                  <dd className="font-semibold text-[#2563EB] dark:text-[#93C5FD] text-right">
                     {result.components.mainVerb || 'None'}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-4 border-b border-[#E6E2D8] pb-2">
-                  <dt className="text-slate-500">Object</dt>
-                  <dd className="font-semibold text-[#0e8f7c] text-right">
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-[var(--text-muted)]">Object</dt>
+                  <dd className="font-semibold text-[#10B981] text-right">
                     {result.components.object || 'No direct object'}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-4 border-b border-[#E6E2D8] pb-2">
-                  <dt className="text-slate-500">Complement</dt>
-                  <dd className="font-semibold text-[#946600] text-right">
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-[var(--text-muted)]">Complement</dt>
+                  <dd className="font-semibold text-[#D97706] dark:text-[#FCD34D] text-right">
                     {result.components.complement || 'None'}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-4 border-b border-[#E6E2D8] pb-2">
-                  <dt className="text-slate-500">Adjectives / Adverbs</dt>
-                  <dd className="text-slate-700 text-right">
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-[var(--text-muted)]">Adjectives / Adverbs</dt>
+                  <dd className="text-[var(--text-secondary)] text-right">
                     {[...result.components.adjectives, ...result.components.adverbs].join(', ') || 'None'}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Prepositions / Conjunctions</dt>
-                  <dd className="text-slate-700 text-right">
+                <div className="flex justify-between gap-4 pt-2.5">
+                  <dt className="text-[var(--text-muted)]">Prepositions / Conjunctions</dt>
+                  <dd className="text-[var(--text-secondary)] text-right">
                     {[...result.components.prepositions, ...result.components.conjunctions].join(', ') || 'None'}
                   </dd>
                 </div>
               </dl>
             </div>
 
-            <div className="rounded-2xl border border-[#E6E2D8] bg-[#F0EDFF]/50 p-6">
-              <h3 className="font-display text-lg font-bold text-[#161E35] mb-4">
+            <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-3">
+              <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
                 தமிழ் விளக்கம் (Tamil SVO Guide)
               </h3>
-              <div className="space-y-3 text-sm text-[#161E35]">
-                <div className="rounded-xl bg-white p-3.5 border border-[#E6E2D8]">
-                  <p className="text-xs font-semibold text-[#6246EA]">Subject (செயலைச் செய்பவர்)</p>
-                  <p className="mt-1 font-medium">{result.tamilBreakdown.subjectTamil}</p>
+              <div className="divide-y divide-[var(--border-subtle)] text-sm">
+                <div className="py-2.5 first:pt-0">
+                  <p className="text-xs font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                    Subject (செயலைச் செய்பவர்)
+                  </p>
+                  <p className="mt-0.5 font-tamil font-medium text-[var(--text-primary)]">
+                    {result.tamilBreakdown.subjectTamil}
+                  </p>
                 </div>
-                <div className="rounded-xl bg-white p-3.5 border border-[#E6E2D8]">
-                  <p className="text-xs font-semibold text-[#3977FF]">Verb (செயலைக் குறிக்கும் சொல்)</p>
-                  <p className="mt-1 font-medium">{result.tamilBreakdown.verbTamil}</p>
+                <div className="py-2.5">
+                  <p className="text-xs font-semibold text-[#2563EB] dark:text-[#93C5FD]">
+                    Verb (செயலைக் குறிக்கும் சொல்)
+                  </p>
+                  <p className="mt-0.5 font-tamil font-medium text-[var(--text-primary)]">
+                    {result.tamilBreakdown.verbTamil}
+                  </p>
                 </div>
-                <div className="rounded-xl bg-white p-3.5 border border-[#E6E2D8]">
-                  <p className="text-xs font-semibold text-[#0e8f7c]">
+                <div className="py-2.5">
+                  <p className="text-xs font-semibold text-[#10B981]">
                     Object / Complement (செயலால் பாதிக்கப்படும் பொருள் / நிலை)
                   </p>
-                  <p className="mt-1 font-medium">{result.tamilBreakdown.objectOrComplementTamil}</p>
-                </div>
-                <div className="rounded-xl bg-white p-3.5 border border-[#6246EA]/25">
-                  <p className="text-xs font-semibold text-slate-500">முழு வாக்கியப் பொருள்</p>
-                  <p className="mt-1 font-semibold">{result.tamilBreakdown.fullMeaningTamil}</p>
+                  <p className="mt-0.5 font-tamil font-medium text-[var(--text-primary)]">
+                    {result.tamilBreakdown.objectOrComplementTamil}
+                  </p>
                 </div>
               </div>
             </div>
           </section>
+
+          <MascotTeachingPanel
+            character="grammar_guardian"
+            animationState="explain"
+            compact
+            headline="Grammar Guardian Insight"
+            message={`Notice how English places the action (${result.components.mainVerb || 'verb'}) directly after the doer (${result.components.subject || 'subject'}), whereas Tamil puts the verb smoothly at the end.`}
+            tamilNote={result.tamilBreakdown.fullMeaningTamil}
+          />
         </div>
       )}
     </div>

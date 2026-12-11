@@ -1,9 +1,21 @@
 import React, { useId } from 'react';
+import { Eye, EyeOff, Minimize2 } from 'lucide-react';
 import type {
   MascotCharacterId,
   MascotExpression,
   MascotPose,
 } from '../shared/types';
+import { useMascotVisibility } from './MascotVisibilityContext';
+
+export type MascotAnimationState =
+  | 'idle'
+  | 'wave'
+  | 'think'
+  | 'explain'
+  | 'celebrate'
+  | 'confused'
+  | 'encourage'
+  | 'correct';
 
 export interface MascotCharacterMeta {
   id: MascotCharacterId;
@@ -14,7 +26,14 @@ export interface MascotCharacterMeta {
   coatHex: string;
   trimHex: string;
   hairHex: string;
-  hairStyle: 'spiky_headband' | 'scholarly_swept' | 'bob_prefect' | 'studio_layered' | 'long_flowing' | 'braid_scholar' | 'messy_student';
+  hairStyle:
+    | 'spiky_headband'
+    | 'scholarly_swept'
+    | 'bob_prefect'
+    | 'studio_layered'
+    | 'long_flowing'
+    | 'braid_scholar'
+    | 'messy_student';
   accessory: 'glasses' | 'headband' | 'headset' | 'scroll' | 'tamil_emblem' | 'quill' | 'backpack';
 }
 
@@ -109,22 +128,54 @@ export interface MascotSpriteProps {
   character: MascotCharacterId;
   expression?: MascotExpression;
   pose?: MascotPose;
+  animationState?: MascotAnimationState;
   className?: string;
+}
+
+function resolveStateOverrides(
+  animationState: MascotAnimationState | undefined,
+  expression: MascotExpression,
+  pose: MascotPose
+): { expr: MascotExpression; p: MascotPose; motionClass: string } {
+  switch (animationState) {
+    case 'wave':
+      return { expr: 'happy', p: 'pointing', motionClass: 'simps-float-slow' };
+    case 'think':
+      return { expr: 'thinking', p: 'reading', motionClass: '' };
+    case 'explain':
+      return { expr: 'explaining', p: 'teaching', motionClass: '' };
+    case 'celebrate':
+    case 'correct':
+      return { expr: 'excited', p: 'celebrating', motionClass: 'simps-float-slow' };
+    case 'confused':
+      return { expr: 'confused', p: 'holding_card', motionClass: '' };
+    case 'encourage':
+      return { expr: 'happy', p: 'holding_book', motionClass: '' };
+    case 'idle':
+    default:
+      return { expr: expression, p: pose, motionClass: 'simps-float-slow' };
+  }
 }
 
 export const MascotSprite: React.FC<MascotSpriteProps> = ({
   character,
   expression = 'happy',
   pose = 'standing',
+  animationState,
   className = 'w-28 h-32',
 }) => {
   const uid = useId();
+  const { visibility } = useMascotVisibility();
   const meta = MASCOT_DIRECTORY[character] || MASCOT_DIRECTORY.simps_sensei;
 
+  if (visibility === 'hidden') return null;
+
+  const { expr, p, motionClass } = resolveStateOverrides(animationState, expression, pose);
+
   const browOffset =
-    expression === 'thinking' || expression === 'confused'
+    expr === 'thinking' || expr === 'confused'
       ? -3
-      : expression === 'surprised' || expression === 'excited'
+      : expr === 'surprised' || expr === 'excited'
         ? -4
         : 0;
 
@@ -132,9 +183,9 @@ export const MascotSprite: React.FC<MascotSpriteProps> = ({
     <svg
       viewBox="0 0 180 210"
       fill="none"
-      className={`select-none shrink-0 drop-shadow-sm ${className}`}
+      className={`select-none shrink-0 drop-shadow-sm transition-transform duration-300 ${motionClass} ${className}`}
       role="img"
-      aria-label={`${meta.name} (${expression}, ${pose})`}
+      aria-label={`${meta.name} (${expr}, ${p})`}
     >
       <defs>
         <linearGradient id={`aura-${uid}`} x1="90" y1="24" x2="90" y2="195" gradientUnits="userSpaceOnUse">
@@ -143,10 +194,8 @@ export const MascotSprite: React.FC<MascotSpriteProps> = ({
         </linearGradient>
       </defs>
 
-      {/* Subtle transparent aura ring (zero rectangular box background) */}
       <circle cx="90" cy="112" r="68" fill={`url(#aura-${uid})`} />
 
-      {/* Back Flowing Hair (for story_weaver / tamil_bridge / grammar_guardian) */}
       {meta.hairStyle === 'long_flowing' && (
         <path
           d="M46 66C36 98 34 134 48 156L132 156C146 134 144 98 134 66C124 38 106 28 90 28C74 28 56 38 46 66Z"
@@ -176,11 +225,9 @@ export const MascotSprite: React.FC<MascotSpriteProps> = ({
         strokeWidth="3"
         strokeLinejoin="round"
       />
-      {/* Inner crisp shirt + trim collar */}
       <path d="M74 114L90 144L106 114H74Z" fill="#FFFDF9" stroke="#141933" strokeWidth="2.5" strokeLinejoin="round" />
       <path d="M58 120L76 146M122 120L104 146" stroke={meta.trimHex} strokeWidth="4" strokeLinecap="round" />
 
-      {/* Scarf / Sash detail for SIMPS Sensei or Story Weaver */}
       {(character === 'simps_sensei' || character === 'story_weaver') && (
         <path
           d="M64 114C74 124 106 124 116 114L112 129C98 136 82 136 68 129L64 114Z"
@@ -191,14 +238,10 @@ export const MascotSprite: React.FC<MascotSpriteProps> = ({
         />
       )}
 
-      {/* Neck */}
       <rect x="81" y="100" width="18" height="18" rx="6" fill="#FDE2C8" stroke="#141933" strokeWidth="2.4" />
-
-      {/* Ears */}
       <ellipse cx="47" cy="76" rx="6" ry="9" fill="#FCD5B5" stroke="#141933" strokeWidth="2.4" />
       <ellipse cx="133" cy="76" rx="6" ry="9" fill="#FCD5B5" stroke="#141933" strokeWidth="2.4" />
 
-      {/* Anime Chin / Jaw Head */}
       <path
         d="M50 64C50 42 66 30 90 30C114 30 130 42 130 64C130 82 122 96 106 104C97 109 83 109 74 104C58 96 50 82 50 64Z"
         fill="#FDE7D4"
@@ -207,47 +250,42 @@ export const MascotSprite: React.FC<MascotSpriteProps> = ({
         strokeLinejoin="round"
       />
 
-      {/* Rosy anime cheek highlights */}
       <ellipse cx="63" cy="84" rx="6" ry="3.2" fill="#FF5A5F" opacity="0.24" />
       <ellipse cx="117" cy="84" rx="6" ry="3.2" fill="#FF5A5F" opacity="0.24" />
 
-      {/* Anime Eyes */}
-      {expression === 'happy' || expression === 'excited' ? (
+      {expr === 'happy' || expr === 'excited' ? (
         <>
           <path d="M63 72C67 65 77 65 81 72" stroke="#141933" strokeWidth="3.2" strokeLinecap="round" />
           <path d="M99 72C103 65 113 65 117 72" stroke="#141933" strokeWidth="3.2" strokeLinecap="round" />
         </>
       ) : (
         <>
-          {/* Left Eye */}
           <ellipse cx="72" cy="72" rx="9" ry="10.5" fill="#FFFFFF" stroke="#141933" strokeWidth="2.4" />
           <ellipse
-            cx={expression === 'thinking' ? 74 : 72}
-            cy={expression === 'thinking' ? 70 : 73}
+            cx={expr === 'thinking' ? 74 : 72}
+            cy={expr === 'thinking' ? 70 : 73}
             rx="5.5"
             ry="7"
             fill={meta.accentHex}
           />
-          <circle cx={expression === 'thinking' ? 74 : 72} cy="73" r="2.8" fill="#141933" />
+          <circle cx={expr === 'thinking' ? 74 : 72} cy="73" r="2.8" fill="#141933" />
           <circle cx="69.5" cy="68.5" r="2.4" fill="#FFFFFF" />
           <circle cx="75" cy="77" r="1.1" fill="#FFFFFF" />
 
-          {/* Right Eye */}
           <ellipse cx="108" cy="72" rx="9" ry="10.5" fill="#FFFFFF" stroke="#141933" strokeWidth="2.4" />
           <ellipse
-            cx={expression === 'thinking' ? 110 : 108}
-            cy={expression === 'thinking' ? 70 : 73}
+            cx={expr === 'thinking' ? 110 : 108}
+            cy={expr === 'thinking' ? 70 : 73}
             rx="5.5"
             ry="7"
             fill={meta.accentHex}
           />
-          <circle cx={expression === 'thinking' ? 110 : 108} cy="73" r="2.8" fill="#141933" />
+          <circle cx={expr === 'thinking' ? 110 : 108} cy="73" r="2.8" fill="#141933" />
           <circle cx="105.5" cy="68.5" r="2.4" fill="#FFFFFF" />
           <circle cx="111" cy="77" r="1.1" fill="#FFFFFF" />
         </>
       )}
 
-      {/* Expressive Eyebrows */}
       <path
         d={`M62 ${58 + browOffset}Q72 ${54 + browOffset} 81 ${58 + browOffset}`}
         stroke="#141933"
@@ -255,31 +293,28 @@ export const MascotSprite: React.FC<MascotSpriteProps> = ({
         strokeLinecap="round"
       />
       <path
-        d={`M99 ${58 + (expression === 'confused' ? -browOffset : browOffset)}Q108 ${54 + browOffset} 118 ${58 + browOffset}`}
+        d={`M99 ${58 + (expr === 'confused' ? -browOffset : browOffset)}Q108 ${54 + browOffset} 118 ${58 + browOffset}`}
         stroke="#141933"
         strokeWidth="2.6"
         strokeLinecap="round"
       />
 
-      {/* Tiny Anime Nose */}
       <path d="M89 79L88 83" stroke="#141933" strokeWidth="1.8" strokeLinecap="round" opacity="0.65" />
 
-      {/* Mouth by expression */}
-      {expression === 'explaining' ? (
+      {expr === 'explaining' ? (
         <ellipse cx="90" cy="92" rx="5.5" ry="4.5" fill="#FF5A5F" stroke="#141933" strokeWidth="2.2" />
-      ) : expression === 'surprised' ? (
+      ) : expr === 'surprised' ? (
         <circle cx="90" cy="93" r="4.8" fill="#FF5A5F" stroke="#141933" strokeWidth="2.2" />
-      ) : expression === 'confused' ? (
+      ) : expr === 'confused' ? (
         <path d="M83 93Q87 90 90 93T97 93" stroke="#141933" strokeWidth="2.4" strokeLinecap="round" />
-      ) : expression === 'thinking' ? (
+      ) : expr === 'thinking' ? (
         <path d="M84 92Q91 91 97 89" stroke="#141933" strokeWidth="2.4" strokeLinecap="round" />
-      ) : expression === 'excited' ? (
+      ) : expr === 'excited' ? (
         <path d="M80 89H100C99 98 81 98 80 89Z" fill="#FF5A5F" stroke="#141933" strokeWidth="2.2" strokeLinejoin="round" />
       ) : (
         <path d="M82 90Q90 97 98 90" stroke="#141933" strokeWidth="2.6" strokeLinecap="round" />
       )}
 
-      {/* Character-Specific Hair Front Bangs */}
       {meta.hairStyle === 'spiky_headband' ? (
         <path
           d="M44 64L38 44L56 48L62 24L78 40L92 18L105 40L122 25L124 47L142 43L134 65C124 52 110 50 90 50C70 50 54 54 44 64Z"
@@ -322,7 +357,6 @@ export const MascotSprite: React.FC<MascotSpriteProps> = ({
         />
       )}
 
-      {/* Character-Specific Signature Accessories */}
       {meta.accessory === 'glasses' && (
         <g stroke="#141933" strokeWidth="2.3">
           <rect x="60" y="63" width="24" height="17" rx="6" fill="#FFFFFF" fillOpacity="0.22" />
@@ -353,8 +387,7 @@ export const MascotSprite: React.FC<MascotSpriteProps> = ({
         </g>
       )}
 
-      {/* Interactive Poses & Props (Pointing, Teaching, Reading, Celebrating, Holding Book/Card) */}
-      {(pose === 'reading' || pose === 'holding_book') && (
+      {(p === 'reading' || p === 'holding_book') && (
         <g transform="translate(46 144)">
           <path d="M4 10C4 5 8 2 14 2H44V46H14C8 46 4 43 4 38V10Z" fill="#FFFFFF" stroke="#141933" strokeWidth="2.5" />
           <path d="M84 10C84 5 80 2 74 2H44V46H74C80 46 84 43 84 38V10Z" fill="#FFFDF7" stroke="#141933" strokeWidth="2.5" />
@@ -366,9 +399,8 @@ export const MascotSprite: React.FC<MascotSpriteProps> = ({
         </g>
       )}
 
-      {(pose === 'teaching' || pose === 'pointing') && (
+      {(p === 'teaching' || p === 'pointing') && (
         <g>
-          {/* Extended pointing arm + pointer/card */}
           <path d="M126 140L158 118" stroke="#FDE7D4" strokeWidth="11" strokeLinecap="round" />
           <path d="M126 140L158 118" stroke="#141933" strokeWidth="2.5" strokeLinecap="round" />
           <circle cx="159" cy="117" r="6" fill="#FDE7D4" stroke="#141933" strokeWidth="2.2" />
@@ -377,7 +409,7 @@ export const MascotSprite: React.FC<MascotSpriteProps> = ({
         </g>
       )}
 
-      {pose === 'holding_card' && (
+      {p === 'holding_card' && (
         <g transform="translate(116 128) rotate(8)">
           <rect x="0" y="0" width="46" height="34" rx="8" fill="#FFFFFF" stroke="#141933" strokeWidth="2.4" />
           <text x="23" y="22" textAnchor="middle" fill={meta.accentHex} fontSize="14" fontWeight="800">
@@ -386,7 +418,7 @@ export const MascotSprite: React.FC<MascotSpriteProps> = ({
         </g>
       )}
 
-      {pose === 'celebrating' && (
+      {p === 'celebrating' && (
         <g>
           <path d="M52 138L32 106" stroke={meta.coatHex} strokeWidth="11" strokeLinecap="round" />
           <path d="M128 138L148 106" stroke={meta.coatHex} strokeWidth="11" strokeLinecap="round" />
@@ -397,11 +429,10 @@ export const MascotSprite: React.FC<MascotSpriteProps> = ({
         </g>
       )}
 
-      {/* Subtle anime emotion sparkles */}
-      {(expression === 'excited' || expression === 'surprised') && (
+      {(expr === 'excited' || expr === 'surprised') && (
         <path d="M144 38L147 46L155 49L147 52L144 60L141 52L133 49L141 46L144 38Z" fill="#FFB703" />
       )}
-      {expression === 'thinking' && (
+      {expr === 'thinking' && (
         <g>
           <circle cx="144" cy="48" r="3.5" fill={meta.accentHex} opacity="0.7" />
           <circle cx="154" cy="36" r="5" fill={meta.accentHex} opacity="0.55" />
@@ -417,18 +448,15 @@ export const MascotSpeechBubble: React.FC<{
   headline?: string;
   children: React.ReactNode;
   direction?: 'left' | 'right';
-}> = ({ speakerName, accentHex = '#6D28D9', headline, children, direction = 'left' }) => {
+}> = ({ speakerName, accentHex = '#6D28D9', headline, children }) => {
   return (
-    <div
-      className="relative rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] px-5 py-4 shadow-sm"
-      style={{
-        borderLeftWidth: direction === 'left' ? '4px' : undefined,
-        borderLeftColor: direction === 'left' ? accentHex : undefined,
-        borderRightWidth: direction === 'right' ? '4px' : undefined,
-        borderRightColor: direction === 'right' ? accentHex : undefined,
-      }}
-    >
-      <div className="flex items-center justify-between gap-2 mb-1">
+    <div className="relative rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] px-5 py-4 shadow-xs">
+      <div className="flex items-center gap-2 mb-1.5">
+        <span
+          className="h-2 w-2 rounded-full shrink-0"
+          style={{ backgroundColor: accentHex }}
+          aria-hidden="true"
+        />
         <span
           className="text-[11px] font-bold uppercase tracking-[0.12em]"
           style={{ color: accentHex }}
@@ -450,6 +478,7 @@ export const MascotTeachingPanel: React.FC<{
   character: MascotCharacterId;
   expression?: MascotExpression;
   pose?: MascotPose;
+  animationState?: MascotAnimationState;
   headline?: string;
   message: string;
   tamilNote?: string;
@@ -459,6 +488,7 @@ export const MascotTeachingPanel: React.FC<{
   character,
   expression = 'explaining',
   pose = 'teaching',
+  animationState,
   headline,
   message,
   tamilNote,
@@ -466,31 +496,71 @@ export const MascotTeachingPanel: React.FC<{
   compact = false,
 }) => {
   const meta = MASCOT_DIRECTORY[character] || MASCOT_DIRECTORY.simps_sensei;
+  const { visibility, setVisibility } = useMascotVisibility();
+
+  if (visibility === 'hidden') {
+    return (
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-4 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: meta.accentHex }}>
+            {meta.name} Note
+          </span>
+          <button
+            type="button"
+            onClick={() => setVisibility('full')}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-primary)]"
+          >
+            <Eye className="h-3 w-3" />
+            <span>Show guide</span>
+          </button>
+        </div>
+        {headline && <h3 className="font-display text-base font-bold text-[var(--text-primary)]">{headline}</h3>}
+        <p className="text-sm text-[var(--text-primary)] leading-relaxed">{message}</p>
+        {tamilNote && <p className="font-tamil text-sm text-[var(--text-secondary)]">{tamilNote}</p>}
+        {actions && <div className="pt-1 flex flex-wrap gap-2">{actions}</div>}
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6">
-      <div className="flex flex-col items-center shrink-0">
-        <MascotSprite
-          character={character}
-          expression={expression}
-          pose={pose}
-          className={compact ? 'w-24 h-28' : 'w-28 h-32 sm:w-32 sm:h-36'}
-        />
-        <span className="mt-1 text-[11px] font-semibold text-[var(--text-muted)]">
-          {meta.role}
-        </span>
-      </div>
+    <div className="relative flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5">
+      {visibility === 'full' && (
+        <div className="flex flex-col items-center shrink-0">
+          <MascotSprite
+            character={character}
+            expression={expression}
+            pose={pose}
+            animationState={animationState}
+            className={compact ? 'w-22 h-26' : 'w-26 h-30 sm:w-30 sm:h-34'}
+          />
+          <span className="mt-1 text-[11px] font-semibold text-[var(--text-muted)]">
+            {meta.role}
+          </span>
+        </div>
+      )}
 
       <div className="flex-1 w-full">
-        <MascotSpeechBubble speakerName={meta.name} accentHex={meta.accentHex} headline={headline}>
-          <p className="text-[var(--text-primary)] text-[15px] leading-relaxed">{message}</p>
-          {tamilNote && (
-            <p className="font-tamil text-sm text-[var(--text-secondary)] mt-2 pt-2 border-t border-[var(--border-subtle)] leading-relaxed">
-              {tamilNote}
-            </p>
-          )}
-          {actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
-        </MascotSpeechBubble>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setVisibility(visibility === 'full' ? 'compact' : 'hidden')}
+            title={visibility === 'full' ? 'Minimize mascot' : 'Hide mascot artwork'}
+            aria-label={visibility === 'full' ? 'Minimize mascot' : 'Hide mascot artwork'}
+            className="absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors"
+          >
+            {visibility === 'full' ? <Minimize2 className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+            <span className="hidden sm:inline">{visibility === 'full' ? 'Compact' : 'Hide'}</span>
+          </button>
+          <MascotSpeechBubble speakerName={meta.name} accentHex={meta.accentHex} headline={headline}>
+            <p className="text-[var(--text-primary)] text-[15px] leading-relaxed pr-12">{message}</p>
+            {tamilNote && (
+              <p className="font-tamil text-sm text-[var(--text-secondary)] mt-2 pt-2 border-t border-[var(--border-subtle)] leading-relaxed">
+                {tamilNote}
+              </p>
+            )}
+            {actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
+          </MascotSpeechBubble>
+        </div>
       </div>
     </div>
   );

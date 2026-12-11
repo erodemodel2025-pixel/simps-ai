@@ -37,6 +37,7 @@ import {
   runSpecialResearchMode,
 } from './server/dictionaryService.ts';
 import { getImageProvidersStatus, retrieveRelevantVisuals } from './server/imageService.ts';
+import { TAMIL_LEXICON_MAP } from './server/data/tamilLexicon.ts';
 import { ensureThreeVerifiedExamples } from './server/agents/exampleAgent.ts';
 import { finalizeAndAuditDossier } from './server/agents/qaAgent.ts';
 import { resolveAndVerifyTamilTranslation } from './server/agents/tamilAgent.ts';
@@ -467,6 +468,10 @@ export function createApp(): express.Express {
       : 'simple';
     const dictionaryDefinition = sanitizeInputText(req.body?.dictionaryDefinition, 600);
     const etymology = sanitizeInputText(req.body?.etymology, 400);
+    const tamilMeaning = sanitizeInputText(req.body?.tamilMeaning, 300);
+    const tamilExplanation = sanitizeInputText(req.body?.tamilExplanation, 500);
+    const example = sanitizeInputText(req.body?.example, 400);
+    const commonMistakes = sanitizeInputText(req.body?.commonMistakes, 400);
     const synonyms = Array.isArray(req.body?.synonyms)
       ? req.body.synonyms.slice(0, 8).map((s: unknown) => sanitizeWordQuery(s)).filter(Boolean)
       : [];
@@ -476,14 +481,19 @@ export function createApp(): express.Express {
     const level = normalizeLevel(req.body?.level);
 
     try {
+      const curated = TAMIL_LEXICON_MAP.get(word.toLowerCase());
       const response = await generateWordAssistantExplanation({
         word,
         style,
-        dictionaryDefinition,
-        etymology,
-        synonyms,
+        dictionaryDefinition: dictionaryDefinition || curated?.def || '',
+        etymology: etymology || curated?.etymology || '',
+        synonyms: synonyms.length ? synonyms : curated?.syns || [],
         sources,
         level,
+        tamilMeaning: tamilMeaning || curated?.tamil || '',
+        tamilExplanation: tamilExplanation || curated?.tamilSimpleExplanation || '',
+        example: example || curated?.examples?.[0]?.sentence || '',
+        commonMistakes: commonMistakes || curated?.commonMistakes || '',
       });
       res.json(response);
     } catch (error) {

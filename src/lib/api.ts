@@ -254,6 +254,10 @@ export function wordAssistantApi(options: {
   synonyms?: string[];
   sources?: string[];
   level: StudentLevel;
+  tamilMeaning?: string;
+  tamilExplanation?: string;
+  example?: string;
+  commonMistakes?: string;
 }) {
   return postJson<WordAssistantResponse>('/api/word/assistant', options);
 }

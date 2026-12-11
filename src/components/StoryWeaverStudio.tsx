@@ -8,7 +8,9 @@ import type {
   StudentLevel,
 } from '../shared/types';
 import { weaveStoryApi } from '../lib/api';
+import { playSoundCue } from '../lib/soundFeedback';
 import { speakText } from '../lib/speech';
+import { AnimeEnvironmentLayer, SimpsLoadingState } from './AnimeEnvironments';
 import { MascotSpeechBubble, MascotSprite } from './AnimeMascotSystem';
 import { resolveConceptTopic, WordConceptIllustrationSVG } from './WordIllustrationsLibrary';
 
@@ -133,8 +135,10 @@ export const StoryWeaverStudio: React.FC<StoryWeaverStudioProps> = ({
         level,
       });
       setStory(res);
+      playSoundCue('success');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to weave story right now.');
+      playSoundCue('error');
     } finally {
       setLoading(false);
     }
@@ -158,23 +162,27 @@ export const StoryWeaverStudio: React.FC<StoryWeaverStudioProps> = ({
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-10">
       {/* Studio Header & Story Weaver Mascot */}
-      <section className="flex flex-col md:flex-row items-center gap-6">
-        <MascotSprite
-          character="story_weaver"
-          expression={loading ? 'thinking' : 'happy'}
-          pose={loading ? 'reading' : 'celebrating'}
-          className="w-28 h-32 sm:w-32 sm:h-36"
-        />
-        <div className="flex-1 text-center md:text-left">
-          <div className="text-xs font-bold uppercase tracking-[0.14em] text-[#6D28D9] dark:text-[#C4B5FD]">
-            SIMPS AI · Story Lab
+      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 shadow-xs">
+        <AnimeEnvironmentLayer environment="writing" />
+        <div className="relative z-10 flex flex-col md:flex-row items-center gap-6">
+          <MascotSprite
+            character="story_weaver"
+            expression={loading ? 'thinking' : 'happy'}
+            pose={loading ? 'reading' : 'celebrating'}
+            animationState={loading ? 'think' : 'wave'}
+            className="w-28 h-32 sm:w-32 sm:h-36"
+          />
+          <div className="flex-1 text-center md:text-left">
+            <div className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--cat-writing)] dark:text-pink-300">
+              SIMPS AI · Story Lab
+            </div>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight mt-1">
+              Learn words inside living anime-style stories
+            </h1>
+            <p className="text-[var(--text-secondary)] text-base sm:text-lg mt-2 max-w-2xl">
+              Enter up to six vocabulary words and Story Weaver places them into multi-scene adventures with Tamil translations and clickable word cards.
+            </p>
           </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight mt-1">
-            Learn words inside living anime-style stories
-          </h1>
-          <p className="text-[var(--text-secondary)] text-base sm:text-lg mt-2 max-w-2xl">
-            Enter up to six vocabulary words and Story Weaver places them into multi-scene adventures with Tamil translations and clickable word cards.
-          </p>
         </div>
       </section>
 
@@ -321,8 +329,17 @@ export const StoryWeaverStudio: React.FC<StoryWeaverStudioProps> = ({
         </div>
       )}
 
+      {loading && (
+        <SimpsLoadingState
+          mascot="story_weaver"
+          accentHex="#DB2777"
+          headline="Story Weaver is illustrating your scenes..."
+          subtitle="Placing your target vocabulary into engaging bilingual dialogue and story beats."
+        />
+      )}
+
       {/* Multi-Scene Illustrated Magazine Story */}
-      {story && (
+      {story && !loading && (
         <article className="space-y-8">
           <header className="space-y-2 pb-4 border-b border-[var(--border-subtle)]">
             <div className="text-xs font-bold uppercase tracking-[0.14em] text-[#06B6D4]">
