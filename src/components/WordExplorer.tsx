@@ -13,7 +13,7 @@ import {
 import {
   ApiRequestError,
   enrichWordApi,
-  fetchSuggestionsApi,
+  fetchAutocompleteItemsApi,
   fetchWordVisualsApi,
   generateConceptImageApi,
   moreImagesApi,
@@ -29,12 +29,15 @@ import {
   patchClientCachedVisuals,
   setClientCachedSearch,
 } from '../lib/wordCache';
+import { scoreVisualRelevance } from '../shared/semanticVisualManifest';
 import type {
+  AutocompleteSuggestionItem,
   ExampleSentenceItem,
   SearchErrorCategory,
   SmartSearchResult,
   StudentLevel,
   VisualAgentState,
+  VisualGenerationStyle,
   VisualImageItem,
   WordAssistantResponse,
   WordAssistantStyle,
@@ -51,6 +54,7 @@ import { ExpandableMeanings } from './dictionary/ExpandableMeanings';
 import { highlightTargetWord } from './dictionary/highlightWord';
 import { PrimaryDefinition } from './dictionary/PrimaryDefinition';
 import { RelatedWords } from './dictionary/RelatedWords';
+import { SearchAutocomplete } from './dictionary/SearchAutocomplete';
 import { SynonymList } from './dictionary/SynonymList';
 import { TamilMeaning } from './dictionary/TamilMeaning';
 import { WordHeader } from './dictionary/WordHeader';
@@ -79,6 +83,7 @@ export interface WordExplorerProps {
 }
 
 const STARTER_SEARCHES = [
+  'Creative',
   'Metaphor',
   'Ephemeral',
   'Resilient',
@@ -103,7 +108,9 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
   onWordExplored,
 }) => {
   const [query, setQuery] = useState(initialQuery || '');
-  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [autocompleteItems, setAutocompleteItems] = useState<AutocompleteSuggestionItem[]>([]);
+  const [autocompleteLoading, setAutocompleteLoading] = useState(false);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -139,6 +146,8 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
 
   const lastAutoQueryRef = useRef<string>('');
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchAnchorRef = useRef<HTMLFormElement>(null);
+  const autocompleteAbortRef = useRef<AbortController | null>(null);
   const activeControllerRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef<number>(0);
 
@@ -157,6 +166,7 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       activeControllerRef.current?.abort();
+      autocompleteAbortRef.current?.abort();
     };
   }, []);
 
@@ -288,6 +298,7 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
 
     setQuery(clean);
     setShowSuggestions(false);
+    setActiveSuggestionIndex(-1);
     setError('');
     setErrorCategory(null);
     setMoreOpen(false);
@@ -361,15 +372,38 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
 
   useEffect(() => {
     const clean = query.trim();
+    autocompleteAbortRef.current?.abort();
+
     if (clean.length < 2 || clean.includes(' ')) {
-      setSuggestions([]);
+      setAutocompleteItems([]);
+      setAutocompleteLoading(false);
+      setActiveSuggestionIndex(-1);
       return;
     }
+
+    const controller = new AbortController();
+    autocompleteAbortRef.current = controller;
+    setAutocompleteLoading(true);
+
     const timer = window.setTimeout(async () => {
-      const list = await fetchSuggestionsApi(clean);
-      setSuggestions(list.slice(0, 6));
-    }, 180);
-    return () => window.clearTimeout(timer);
+      try {
+        const items = await fetchAutocompleteItemsApi(clean, controller.signal);
+        if (!controller.signal.aborted) {
+          setAutocompleteItems(items.slice(0, 7));
+          setActiveSuggestionIndex(-1);
+          setAutocompleteLoading(false);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setAutocompleteLoading(false);
+        }
+      }
+    }, 160);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [query]);
 
   const primaryWord = result?.primaryWord || null;
@@ -389,7 +423,11 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
         Boolean(img.imageUrl) &&
         (!img.verification || img.verification.decision === 'APPROVE')
     ),
-  ];
+  ].sort(
+    (a, b) =>
+      scoreVisualRelevance(b, { word: displayWord, englishMeaning: primaryWord?.englishMeaning }) -
+      scoreVisualRelevance(a, { word: displayWord, englishMeaning: primaryWord?.englishMeaning })
+  );
 
   const handleCopyWord = async () => {
     if (!displayWord) return;
@@ -410,7 +448,10 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
     window.setTimeout(() => setAudioPulse(false), 1100);
   };
 
-  const handleGenerateVisual = async (regenerate = false) => {
+  const handleGenerateVisual = async (
+    regenerate = false,
+    style: VisualGenerationStyle = 'educational'
+  ) => {
     if (!primaryWord) return;
     setVisualLoading(true);
     setVisualAgentState('creating');
@@ -418,15 +459,18 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
     try {
       const { image } = await generateConceptImageApi({
         word: displayWord,
+        partOfSpeech: primaryWord.partOfSpeech,
         definition: primaryWord.englishMeaning,
         abstractMeaning: primaryWord.usageContext,
+        visualDescription: primaryWord.visualPlan?.visualConcept,
+        style,
         regenerate,
       });
       setGeneratedVisual(image);
       setVisualAgentState('ready');
     } catch {
       setVisualAgentState('ready');
-      setVisualNotice('Showing our curated anime concept scene for this word.');
+      setVisualNotice('Showing our curated semantic concept scene for this word.');
     } finally {
       setVisualLoading(false);
     }
@@ -456,7 +500,7 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
         setExtraImages((prev) => [...prev, ...approvedPhotos]);
         setVisualAgentState('ready');
       } else {
-        setVisualNotice('Showing our primary verified anime illustration.');
+        setVisualNotice('Showing our verified semantic concept visual for this word.');
       }
     } catch {
       setVisualNotice('Additional visual references are resting right now.');
@@ -551,8 +595,17 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
 
           <div className="relative">
             <form
+              ref={searchAnchorRef}
               onSubmit={(e) => {
                 e.preventDefault();
+                if (
+                  showSuggestions &&
+                  activeSuggestionIndex >= 0 &&
+                  autocompleteItems[activeSuggestionIndex]
+                ) {
+                  void runSmartSearch(autocompleteItems[activeSuggestionIndex].word);
+                  return;
+                }
                 void runSmartSearch();
               }}
               className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl border-2 border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 shadow-sm focus-within:border-[var(--accent-primary)] focus-within:shadow-md transition-all"
@@ -563,15 +616,33 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
                   ref={searchInputRef}
                   type="text"
                   value={query}
+                  role="combobox"
+                  aria-expanded={showSuggestions && autocompleteItems.length > 0}
+                  aria-autocomplete="list"
                   onChange={(e) => {
                     setQuery(e.target.value);
                     setShowSuggestions(true);
+                    setActiveSuggestionIndex(-1);
                     if (error) setError('');
                   }}
                   onFocus={() => setShowSuggestions(true)}
-                  onBlur={() => window.setTimeout(() => setShowSuggestions(false), 160)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Escape') setShowSuggestions(false);
+                    if (e.key === 'Escape') {
+                      setShowSuggestions(false);
+                      setActiveSuggestionIndex(-1);
+                    } else if (e.key === 'ArrowDown' && autocompleteItems.length > 0) {
+                      e.preventDefault();
+                      setShowSuggestions(true);
+                      setActiveSuggestionIndex((prev) =>
+                        prev < autocompleteItems.length - 1 ? prev + 1 : 0
+                      );
+                    } else if (e.key === 'ArrowUp' && autocompleteItems.length > 0) {
+                      e.preventDefault();
+                      setShowSuggestions(true);
+                      setActiveSuggestionIndex((prev) =>
+                        prev > 0 ? prev - 1 : autocompleteItems.length - 1
+                      );
+                    }
                   }}
                   placeholder="Search a word, meaning, Tamil clue, or compare (A vs B)..."
                   aria-label="Enter any word, phrase or meaning"
@@ -582,7 +653,8 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
                     type="button"
                     onClick={() => {
                       setQuery('');
-                      setSuggestions([]);
+                      setAutocompleteItems([]);
+                      setActiveSuggestionIndex(-1);
                       searchInputRef.current?.focus();
                     }}
                     aria-label="Clear search input"
@@ -611,29 +683,20 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
               </button>
             </form>
 
-            {showSuggestions && suggestions.length > 0 && (
-              <ul
-                role="listbox"
-                aria-label="Word suggestions"
-                className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-xl"
-              >
-                {suggestions.map((item) => (
-                  <li key={item}>
-                    <button
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        void runSmartSearch(item);
-                      }}
-                      className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
-                    >
-                      <span>{item}</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <SearchAutocomplete
+              anchorRef={searchAnchorRef}
+              open={showSuggestions}
+              query={query}
+              items={autocompleteItems}
+              loading={autocompleteLoading}
+              activeIndex={activeSuggestionIndex}
+              onHoverIndex={setActiveSuggestionIndex}
+              onSelect={(selectedWord) => void runSmartSearch(selectedWord)}
+              onClose={() => {
+                setShowSuggestions(false);
+                setActiveSuggestionIndex(-1);
+              }}
+            />
           </div>
 
           {recentSearches.length > 0 && (
@@ -923,7 +986,7 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
                 visualNotice={visualNotice}
                 onImageError={markImageFailed}
                 onInspectImage={setModalItem}
-                onGenerateVisual={(regen) => void handleGenerateVisual(regen)}
+                onGenerateVisual={(regen, style) => void handleGenerateVisual(regen, style)}
                 onLoadMorePhotos={() => void handleLoadMorePhotos()}
               />
             </div>

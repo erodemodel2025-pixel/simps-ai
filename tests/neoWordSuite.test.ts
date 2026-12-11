@@ -4,30 +4,34 @@ import http from 'node:http';
 import path from 'node:path';
 import test from 'node:test';
 import { createApp } from '../server.ts';
+import { resolveSvgTopic } from '../server/agents/visualAgents.ts';
 import { invalidateVocabularyCacheEntry } from '../server/cache/vocabularyCache.ts';
+import { selectBestPrimarySense } from '../server/dictionaryService.ts';
 import { runSmartExploreSearch } from '../server/smartExplorerService.ts';
 import { hasTamilCharacters } from '../server/validation.ts';
-import { ANIME_ASSET_MANIFEST, matchAnimeAssetForWord } from '../src/shared/animeAssetManifest.ts';
+import { SEMANTIC_VISUAL_GUIDE } from '../src/shared/semanticVisualManifest.ts';
+import type { AutocompleteSuggestionItem } from '../src/shared/types.ts';
 
-const BENCHMARK_TEN_WORDS = [
+const BENCHMARK_WORDS = [
+  'Creative',
   'Metaphor',
-  'Ephemeral',
-  'Resilient',
-  'Serendipity',
-  'Ambiguous',
-  'Courage',
   'Fragile',
+  'Courage',
+  'Ambiguous',
+  'Ephemeral',
+  'Serendipity',
+  'Resilient',
   'Wander',
   'Benevolent',
   'Reluctant',
 ];
 
-test('SIMPS Neo Word Experience: All 10 benchmark words return accurate definition, Tamil, pronunciation, 3 examples, and matching anime artwork', async () => {
+test('SIMPS Neo 2.0: All 10+ benchmark words return accurate general definition, Tamil, pronunciation, 3 examples, and semantic visual mapping', async () => {
   const prevKey = process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY = '';
 
   try {
-    for (const rawWord of BENCHMARK_TEN_WORDS) {
+    for (const rawWord of BENCHMARK_WORDS) {
       const lower = rawWord.toLowerCase();
       invalidateVocabularyCacheEntry(lower);
       const res = await runSmartExploreSearch(rawWord, 'intermediate');
@@ -36,10 +40,23 @@ test('SIMPS Neo Word Experience: All 10 benchmark words return accurate definiti
       const pw = res.primaryWord;
       assert.equal(pw.word.toLowerCase(), lower, `Word mismatch for ${rawWord}`);
 
-      // Single crisp primary definition without "undefined" or mashed multi-sense numbering
+      // Single crisp general primary definition without "undefined", multi-sense numbering, or marketing jargon for "creative"
       assert.ok(pw.englishMeaning.trim().length > 10, `Definition too short for ${rawWord}`);
       assert.equal(/\bundefined\b/i.test(pw.englishMeaning), false, `Undefined text in ${rawWord}`);
       assert.equal(/\b2\.\s/.test(pw.englishMeaning), false, `Multiple numbered definitions leaked into primary definition for ${rawWord}`);
+
+      if (lower === 'creative') {
+        assert.equal(pw.partOfSpeech.toLowerCase(), 'adjective', 'Expected "creative" primary POS to be adjective');
+        assert.equal(
+          /marketing process/i.test(pw.englishMeaning),
+          false,
+          'Expected "creative" primary meaning to avoid narrow marketing noun'
+        );
+        assert.ok(
+          /imagination|original|invent|creating/i.test(pw.englishMeaning),
+          `Expected general imaginative meaning for creative, got: ${pw.englishMeaning}`
+        );
+      }
 
       // Natural Tamil meaning
       assert.ok(hasTamilCharacters(pw.tamilMeaning), `Missing Tamil script for ${rawWord}`);
@@ -62,34 +79,63 @@ test('SIMPS Neo Word Experience: All 10 benchmark words return accurate definiti
         assert.equal(new Set(glosses).size, glosses.length, `Duplicate multipleMeanings for ${rawWord}`);
       }
 
-      // Matched local anime artwork exists
-      const asset = matchAnimeAssetForWord({
-        word: pw.word,
-        partOfSpeech: pw.partOfSpeech,
-        definition: pw.englishMeaning,
-        synonyms: (pw.synonyms || []).map((s) => s.word),
-      });
-      assert.ok(asset.imageUrl.startsWith('/assets/anime/'), `Missing anime asset path for ${rawWord}`);
-      const diskPath = path.resolve('public', asset.imageUrl.replace(/^\//, ''));
-      assert.ok(fs.existsSync(diskPath), `Anime asset missing on disk: ${diskPath}`);
+      // Dedicated semantic illustration mapping (not generic fallback or random portrait)
+      const svgTopic = pw.visualPlan?.svgTopic || resolveSvgTopic(pw.word, pw.englishMeaning);
+      assert.ok(svgTopic && svgTopic.length > 1, `Missing semantic visual topic for ${rawWord}`);
+      if (SEMANTIC_VISUAL_GUIDE[lower]) {
+        assert.equal(svgTopic, SEMANTIC_VISUAL_GUIDE[lower].svgTopic, `Expected semantic topic match for ${rawWord}`);
+      }
     }
   } finally {
     process.env.GEMINI_API_KEY = prevKey;
   }
 });
 
-test('Anime Asset Manifest: All referenced image files exist locally in public/assets/anime/ with valid non-zero sizes', () => {
-  assert.ok(ANIME_ASSET_MANIFEST.length >= 16);
-  for (const item of ANIME_ASSET_MANIFEST) {
-    assert.ok(item.imageUrl.startsWith('/assets/anime/'));
-    const fullPath = path.resolve('public', item.imageUrl.replace(/^\//, ''));
-    assert.ok(fs.existsSync(fullPath), `Missing image asset on disk: ${fullPath}`);
+test('Sense selection accuracy: selectBestPrimarySense promotes general adjective over specialized marketing noun for creative', () => {
+  const picked = selectBestPrimarySense(
+    [
+      {
+        partOfSpeech: 'noun',
+        definitions: [
+          {
+            definition: 'A person directly involved in a creative marketing process.',
+            example: 'The agency hired a senior creative.',
+          },
+        ],
+      },
+      {
+        partOfSpeech: 'adjective',
+        definitions: [
+          {
+            definition: 'Using imagination and original ideas to make or invent something new.',
+            example: 'She found a creative solution to the puzzle.',
+          },
+        ],
+      },
+    ],
+    'creative'
+  );
+
+  assert.equal(picked.primaryPos, 'adjective');
+  assert.ok(picked.primaryDef);
+  assert.ok(picked.primaryDef.definition.toLowerCase().includes('imagination'));
+});
+
+test('Semantic generated illustration assets exist on disk with valid sizes', () => {
+  const semanticAssetsDir = path.resolve('src/assets/images');
+  const assetModuleCode = fs.readFileSync(path.resolve('src/lib/semanticImageAssets.ts'), 'utf8');
+  const jpgMatches = assetModuleCode.match(/concept_[a-z_0-9]+\.jpg/g) || [];
+  assert.ok(jpgMatches.length >= 6, 'Expected at least 6 curated semantic illustration JPGs');
+
+  for (const file of jpgMatches) {
+    const fullPath = path.resolve(semanticAssetsDir, file);
+    assert.ok(fs.existsSync(fullPath), `Missing semantic image asset on disk: ${fullPath}`);
     const stats = fs.statSync(fullPath);
-    assert.ok(stats.size > 10_000, `Asset suspiciously small (${stats.size} bytes): ${item.imageUrl}`);
+    assert.ok(stats.size > 10_000, `Asset suspiciously small (${stats.size} bytes): ${file}`);
   }
 });
 
-test('Edge cases: Polysemy clarity (bat/bank), misspellings, ultra-long word, and grounded AI assistant endpoint', async () => {
+test('Autocomplete API, edge cases (polysemy, misspellings, ultra-long word), and grounded assistant endpoint', async () => {
   const prevKey = process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY = '';
   const app = createApp();
@@ -131,11 +177,26 @@ test('Edge cases: Polysemy clarity (bat/bank), misspellings, ultra-long word, an
     );
     assert.ok(longRes.query.length > 30);
 
-    // 4. Offline grounded /api/word/assistant works cleanly for simple and professor styles
     const addr = server.address();
     assert.ok(addr && typeof addr === 'object');
     const base = `http://127.0.0.1:${addr.port}`;
 
+    // 4. Autocomplete /api/discover/suggest returns rich items AND backward-compatible suggestions[]
+    const suggestRes = await fetch(`${base}/api/discover/suggest?q=creat`);
+    assert.equal(suggestRes.status, 200);
+    const suggestBody = (await suggestRes.json()) as {
+      suggestions?: string[];
+      items?: AutocompleteSuggestionItem[];
+    };
+    assert.ok(Array.isArray(suggestBody.suggestions), 'Expected suggestions array');
+    assert.ok(suggestBody.suggestions.some((w) => w.toLowerCase() === 'creative'));
+    assert.ok(Array.isArray(suggestBody.items), 'Expected rich items array');
+    const creativeItem = suggestBody.items.find((i) => i.word.toLowerCase() === 'creative');
+    assert.ok(creativeItem, 'Expected "creative" inside rich autocomplete items');
+    assert.equal(creativeItem.partOfSpeech, 'adjective');
+    assert.ok((creativeItem.shortMeaning || '').length > 5, 'Expected concise shortMeaning on creative autocomplete item');
+
+    // 5. Offline grounded /api/word/assistant works cleanly for simple and professor styles
     for (const style of ['simple', 'professor'] as const) {
       const assistantRes = await fetch(`${base}/api/word/assistant`, {
         method: 'POST',
@@ -166,7 +227,7 @@ test('Edge cases: Polysemy clarity (bat/bank), misspellings, ultra-long word, an
   }
 });
 
-test('Modular UI architecture: All 11 Neo dictionary sub-components exist and are wired in WordExplorer', () => {
+test('Modular UI architecture: Portal SearchAutocomplete, semantic visual engine, and Neo dictionary sub-components wired cleanly', () => {
   const expectedFiles = [
     'highlightWord.tsx',
     'AudioPlayer.tsx',
@@ -175,6 +236,7 @@ test('Modular UI architecture: All 11 Neo dictionary sub-components exist and ar
     'PrimaryDefinition.tsx',
     'TamilMeaning.tsx',
     'AnimeIllustration.tsx',
+    'SearchAutocomplete.tsx',
     'ExampleSentence.tsx',
     'SynonymList.tsx',
     'RelatedWords.tsx',
@@ -191,12 +253,40 @@ test('Modular UI architecture: All 11 Neo dictionary sub-components exist and ar
     'WordHeader',
     'PrimaryDefinition',
     'AnimeIllustration',
+    'SearchAutocomplete',
     'TamilMeaning',
     'ExampleSentence',
     'SynonymList',
     'RelatedWords',
     'ExpandableMeanings',
+    'AbortController',
   ]) {
     assert.ok(explorerCode.includes(symbol), `WordExplorer missing component integration: ${symbol}`);
   }
+
+  const autocompleteCode = fs.readFileSync(
+    path.resolve('src/components/dictionary/SearchAutocomplete.tsx'),
+    'utf8'
+  );
+  assert.ok(autocompleteCode.includes('createPortal'), 'SearchAutocomplete must render via ReactDOM createPortal');
+  assert.ok(autocompleteCode.includes('document.body'), 'SearchAutocomplete portal must attach to document.body');
+  assert.ok(autocompleteCode.includes('z-[9999]'), 'SearchAutocomplete portal must float above opaque containers');
+
+  const illustrationCode = fs.readFileSync(
+    path.resolve('src/components/dictionary/AnimeIllustration.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    illustrationCode.includes('resolveCuratedSemanticAsset'),
+    'Visual card must check curated semantic illustration assets'
+  );
+  assert.ok(
+    illustrationCode.includes('scoreVisualRelevance'),
+    'Visual card must rank photos by semantic relevance'
+  );
+  assert.equal(
+    illustrationCode.includes('matchAnimeAssetForWord'),
+    false,
+    'Visual card must NOT default to unrelated anime portraits'
+  );
 });

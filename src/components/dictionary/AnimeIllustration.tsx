@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ImagePlus, Loader2, Maximize2, RefreshCw } from 'lucide-react';
-import { matchAnimeAssetForWord } from '../../shared/animeAssetManifest';
-import type { VisualAgentState, VisualImageItem } from '../../shared/types';
+import { resolveCuratedSemanticAsset } from '../../lib/semanticImageAssets';
+import { SEMANTIC_VISUAL_GUIDE, scoreVisualRelevance } from '../../shared/semanticVisualManifest';
+import type { VisualAgentState, VisualGenerationStyle, VisualImageItem } from '../../shared/types';
 import {
   type ConceptIllustrationTopic,
   WordConceptIllustrationSVG,
@@ -23,17 +24,27 @@ interface AnimeIllustrationProps {
   visualNotice: string;
   onImageError: (url?: string) => void;
   onInspectImage: (item: VisualImageItem) => void;
-  onGenerateVisual: (regenerate: boolean) => void;
+  onGenerateVisual: (regenerate: boolean, style?: VisualGenerationStyle) => void;
   onLoadMorePhotos: () => void;
 }
 
+const VISUAL_STYLE_OPTIONS: Array<{ value: VisualGenerationStyle; label: string }> = [
+  { value: 'educational', label: 'Educational' },
+  { value: 'realistic', label: 'Realistic' },
+  { value: 'vector', label: 'Vector' },
+  { value: '3d', label: '3D Concept' },
+  { value: 'watercolor', label: 'Watercolor' },
+  { value: 'editorial', label: 'Editorial' },
+  { value: 'minimalist', label: 'Minimalist' },
+  { value: 'anime', label: 'Anime Scene' },
+];
+
 export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
   word,
-  partOfSpeech,
+  partOfSpeech: _partOfSpeech,
   englishMeaning,
   visualConcept,
   heroTopic,
-  synonyms = [],
   verifiedPhotos,
   generatedVisual,
   failedImageUrls,
@@ -46,54 +57,67 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
   onGenerateVisual,
   onLoadMorePhotos,
 }) => {
-  const curatedAnime = matchAnimeAssetForWord({
-    word,
-    partOfSpeech,
-    definition: englishMeaning,
-    topic: heroTopic,
-    synonyms,
-  });
+  const [selectedStyle, setSelectedStyle] = useState<VisualGenerationStyle>('educational');
+  const [imgLoaded, setImgLoaded] = useState(false);
 
-  const curatedAnimeItem: VisualImageItem = {
-    id: `anime-${curatedAnime.id}`,
-    title: `${word} · ${curatedAnime.character}`,
-    imageUrl: curatedAnime.imageUrl,
-    sourcePageUrl: curatedAnime.sourcePageUrl,
-    attribution: curatedAnime.attribution,
-    license: curatedAnime.license,
-    concept: curatedAnime.sceneCaption,
-    englishCaption: curatedAnime.sceneCaption,
-    tamilCaption: curatedAnime.tamilCaption,
-    kind: 'ai',
-    isAiGenerated: false,
-    accentColor: curatedAnime.accentColor,
-    verification: {
-      target_word: word,
-      intended_meaning: englishMeaning,
-      visual_description: curatedAnime.alt,
-      detected_objects: [curatedAnime.character, curatedAnime.series],
-      semantic_match: true,
-      directness_of_match: 'metaphorical',
-      misleading_content: false,
-      decision: 'APPROVE',
-      verifiedBy: 'curated-anime',
-    },
-  };
+  const curatedSemantic = useMemo(
+    () => resolveCuratedSemanticAsset(word, englishMeaning),
+    [word, englishMeaning]
+  );
 
-  // Prefer user-triggered generated art if created; otherwise show curated verified anime scene first
-  const activeHero =
-    generatedVisual && !failedImageUrls.has(generatedVisual.imageUrl || '')
-      ? generatedVisual
-      : !failedImageUrls.has(curatedAnime.imageUrl)
-        ? curatedAnimeItem
-        : verifiedPhotos.find((img) => img.imageUrl && !failedImageUrls.has(img.imageUrl)) || null;
+  const rankedVerifiedPhotos = useMemo(() => {
+    const candidates = verifiedPhotos.filter(
+      (img) =>
+        img.imageUrl &&
+        !failedImageUrls.has(img.imageUrl) &&
+        img.verification?.verifiedBy !== 'curated-anime'
+    );
+    return [...candidates].sort(
+      (a, b) =>
+        scoreVisualRelevance(b, { word, englishMeaning }) -
+        scoreVisualRelevance(a, { word, englishMeaning })
+    );
+  }, [verifiedPhotos, failedImageUrls, word, englishMeaning]);
 
-  const isPortraitAnime =
-    activeHero?.id === curatedAnimeItem.id && curatedAnime.layoutHint === 'portrait';
+  // Strict Semantic Priority Order:
+  // 1. User-generated custom AI visual (in chosen style)
+  // 2. Curated semantic generated asset matching the word's core meaning
+  // 3. Highest-ranked verified photograph / diagram
+  // 4. Dedicated Concept SVG educational scene (never unrelated anime portraits)
+  const activeHero: VisualImageItem | null = useMemo(() => {
+    if (generatedVisual?.imageUrl && !failedImageUrls.has(generatedVisual.imageUrl)) {
+      return generatedVisual;
+    }
+    if (curatedSemantic?.imageUrl && !failedImageUrls.has(curatedSemantic.imageUrl)) {
+      return curatedSemantic;
+    }
+    return rankedVerifiedPhotos[0] || null;
+  }, [generatedVisual, failedImageUrls, curatedSemantic, rankedVerifiedPhotos]);
 
-  const secondaryVisuals = verifiedPhotos
-    .filter((img) => img.imageUrl && !failedImageUrls.has(img.imageUrl) && img.id !== activeHero?.id)
-    .slice(0, 3);
+  useEffect(() => {
+    setImgLoaded(false);
+  }, [activeHero?.imageUrl]);
+
+  const secondaryVisuals = useMemo(() => {
+    const pool = [...rankedVerifiedPhotos];
+    if (
+      curatedSemantic?.imageUrl &&
+      !failedImageUrls.has(curatedSemantic.imageUrl) &&
+      activeHero?.id !== curatedSemantic.id
+    ) {
+      pool.unshift(curatedSemantic);
+    }
+    return pool.filter((img) => img.id !== activeHero?.id).slice(0, 3);
+  }, [rankedVerifiedPhotos, curatedSemantic, failedImageUrls, activeHero]);
+
+  const guideEntry = SEMANTIC_VISUAL_GUIDE[word.trim().toLowerCase()];
+  const heroCaption =
+    activeHero?.englishCaption ||
+    guideEntry?.caption ||
+    visualConcept ||
+    `Visual concept illustrating "${word}".`;
+
+  const isDiagramHero = activeHero?.kind === 'diagram';
 
   return (
     <div className="space-y-3">
@@ -101,15 +125,23 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
         {activeHero?.imageUrl ? (
           <div className="group relative">
             <div className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--bg-subtle)]">
+              {!imgLoaded && (
+                <div className="absolute inset-0 animate-pulse bg-[var(--bg-subtle)]" aria-hidden="true" />
+              )}
               <img
                 src={activeHero.imageUrl}
-                alt={activeHero.englishCaption || curatedAnime.alt || word}
+                alt={activeHero.englishCaption || `Visual illustration for ${word}`}
                 referrerPolicy="no-referrer"
                 loading="eager"
+                onLoad={() => setImgLoaded(true)}
                 onError={() => onImageError(activeHero.imageUrl)}
                 onClick={() => onInspectImage(activeHero)}
-                className={`h-full w-full cursor-pointer object-cover transition-transform duration-500 group-hover:scale-[1.03] ${
-                  isPortraitAnime ? 'object-top' : 'object-center'
+                className={`h-full w-full cursor-pointer transition-all duration-500 ${
+                  imgLoaded ? 'opacity-100' : 'opacity-0'
+                } ${
+                  isDiagramHero
+                    ? 'object-contain p-2'
+                    : 'object-cover object-center group-hover:scale-[1.02]'
                 }`}
               />
               <button
@@ -125,11 +157,9 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
             <div className="space-y-1 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3">
               <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--accent-primary)]">
                 <span className="truncate">
-                  {activeHero.id === curatedAnimeItem.id
-                    ? `${curatedAnime.moodLabel} · ${curatedAnime.series}`
-                    : activeHero.isAiGenerated
-                      ? 'SIMPS AI Custom Illustration'
-                      : activeHero.attribution}
+                  {activeHero.isAiGenerated
+                    ? `SIMPS AI Studio · ${selectedStyle}`
+                    : activeHero.attribution || 'SIMPS AI Concept Studio'}
                 </span>
                 {activeHero.sourcePageUrl && (
                   <a
@@ -138,23 +168,24 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
                     rel="noopener noreferrer"
                     className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-primary)] hover:underline shrink-0"
                   >
-                    Credit
+                    Source
                   </a>
                 )}
               </div>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                {activeHero.id === curatedAnimeItem.id
-                  ? curatedAnime.sceneCaption
-                  : activeHero.englishCaption || visualConcept}
-              </p>
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{heroCaption}</p>
             </div>
           </div>
         ) : (
           <div className="p-4 space-y-2.5">
             <WordConceptIllustrationSVG topic={heroTopic} className="w-full aspect-[4/3]" />
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed px-1">
-              {visualConcept || `Concept illustration for ${word}`}
-            </p>
+            <div className="space-y-0.5 px-1">
+              <p className="text-[11px] font-semibold text-[var(--accent-primary)]">
+                SIMPS AI Concept Vector
+              </p>
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                {guideEntry?.caption || visualConcept || `Visual concept illustrating "${word}".`}
+              </p>
+            </div>
           </div>
         )}
       </div>
@@ -174,7 +205,7 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
                 referrerPolicy="no-referrer"
                 loading="lazy"
                 onError={() => onImageError(img.imageUrl)}
-                className="aspect-[4/3] w-full object-cover"
+                className="aspect-[4/3] w-full object-cover object-center"
               />
             </button>
           ))}
@@ -182,10 +213,24 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label="Visual illustration style"
+          value={selectedStyle}
+          onChange={(e) => setSelectedStyle(e.target.value as VisualGenerationStyle)}
+          disabled={visualLoading}
+          className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-60"
+        >
+          {VISUAL_STYLE_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+
         <button
           type="button"
           disabled={visualLoading}
-          onClick={() => onGenerateVisual(Boolean(generatedVisual))}
+          onClick={() => onGenerateVisual(Boolean(generatedVisual), selectedStyle)}
           className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 py-2 text-xs font-bold text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white transition-colors disabled:opacity-60 whitespace-nowrap"
         >
           {visualLoading ? (
@@ -199,7 +244,7 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
             {visualLoading
               ? 'Illustrating...'
               : generatedVisual
-                ? 'Refresh AI Art'
+                ? 'Regenerate Art'
                 : 'Generate Custom Art'}
           </span>
         </button>
@@ -220,9 +265,11 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
       {!visualNotice && visualAgentState === 'searching' && (
         <p className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
           <Loader2 className="h-3 w-3 animate-spin" />
-          <span>Checking supplementary visual references...</span>
+          <span>Finding verified semantic visual references...</span>
         </p>
       )}
     </div>
   );
 };
+
+export const SemanticVisualCard = AnimeIllustration;

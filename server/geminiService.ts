@@ -12,6 +12,7 @@ import type {
   SVOAnalysisResult,
   TrainerCategory,
   TrainerCollectionResult,
+  VisualGenerationStyle,
   VisualImageItem,
   VisualSceneConcept,
   WordAssistantResponse,
@@ -25,7 +26,7 @@ import type {
 import { ensureThreeVerifiedExamples } from './agents/exampleAgent.ts';
 import { finalizeAndAuditDossier } from './agents/qaAgent.ts';
 import { resolveAndVerifyTamilTranslation } from './agents/tamilAgent.ts';
-import { planVisualSearch, verifyVisualCandidate } from './agents/visualAgents.ts';
+import { buildVisualPrompt, planVisualSearch, verifyVisualCandidate } from './agents/visualAgents.ts';
 import { fetchFullDictionaryData } from './dictionaryService.ts';
 import { retrieveRelevantVisuals } from './imageService.ts';
 import {
@@ -1760,13 +1761,17 @@ let lastNanoBananaCallAt = 0;
 
 export async function generateNanoBananaConceptImage(options: {
   word: string;
+  partOfSpeech?: string;
   definition: string;
   abstractMeaning?: string;
+  visualDescription?: string;
+  style?: VisualGenerationStyle;
   regenerate?: boolean;
 }): Promise<VisualImageItem> {
   const normalizedWord = options.word.trim().toLowerCase();
+  const style: VisualGenerationStyle = options.style || 'educational';
   const meaningKey = options.definition.trim().toLowerCase().slice(0, 64);
-  const cacheKey = `${normalizedWord}:${meaningKey}`;
+  const cacheKey = `${normalizedWord}:${style}:${meaningKey}`;
 
   if (!options.regenerate) {
     const cached = nanoBananaCache.get(cacheKey);
@@ -1785,16 +1790,20 @@ export async function generateNanoBananaConceptImage(options: {
   const ai = getClient();
   const visualPlan = planVisualSearch({
     word: options.word,
-    partOfSpeech: 'concept',
+    partOfSpeech: options.partOfSpeech || 'concept',
     intendedMeaning: options.definition,
   });
 
-  const forbiddenClause =
-    visualPlan.forbiddenVisualElements.length > 0
-      ? ` Strictly EXCLUDE these wrong elements: ${visualPlan.forbiddenVisualElements.join(', ')}.`
-      : '';
-
-  const prompt = `Create a vibrant, colourful educational illustration depicting the exact meaning of the English word "${options.word}": ${visualPlan.visualConcept} (${options.definition}${options.abstractMeaning ? `; context: ${options.abstractMeaning}` : ''}).${forbiddenClause} Style: charming editorial picture-book vector/3D-inspired educational art, clear focal subject, warm balanced colour palette, ZERO embedded text, letters, watermarks, or labels anywhere in the image.`;
+  const prompt = buildVisualPrompt({
+    word: options.word,
+    partOfSpeech: options.partOfSpeech || visualPlan.partOfSpeech,
+    definition: options.definition,
+    abstractMeaning: options.abstractMeaning,
+    visualDescription: options.visualDescription,
+    visualConcept: visualPlan.visualConcept,
+    forbiddenVisualElements: visualPlan.forbiddenVisualElements,
+    style,
+  });
 
   const run = (async (): Promise<VisualImageItem> => {
     lastNanoBananaCallAt = Date.now();

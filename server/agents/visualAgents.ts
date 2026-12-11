@@ -2,6 +2,7 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import net from 'node:net';
 import type {
   VisualDecision,
+  VisualGenerationStyle,
   VisualImageItem,
   VisualResearchPlan,
   VisualVerificationReport,
@@ -146,6 +147,13 @@ export function resolveSvgTopic(word: string, hint = ''): string {
   if (CONCRETE_VISUAL_PLANS[lower]) return CONCRETE_VISUAL_PLANS[lower].svgTopic;
 
   const hay = `${word} ${hint}`.toLowerCase();
+  if (/creativ|imagin|invent|origin.*idea/.test(hay)) return 'creative';
+  if (/metaphor|figure of speech|symbolic comparison|allegor/.test(hay)) return 'metaphor';
+  if (/courage|brav|valor|boldness/.test(hay)) return 'courage';
+  if (/ambiguous|double meaning|more than one interpretation|equivocal/.test(hay)) return 'ambiguous';
+  if (/serendipit|happy chance|fortunate.*discover/.test(hay)) return 'serendipity';
+  if (/resilien|recover.*strength|bounce back/.test(hay)) return 'resilient';
+  if (/benevolen|kind-hearted|charit|philanthrop|desiring good/.test(hay)) return 'benevolent';
   if (/bibliophil|book|read|librar|story|novel|eloquent/.test(hay)) return 'books';
   if (/polyglot|languag|speak|translat/.test(hay)) return 'polyglot';
   if (/petrichor|rain|cloud|storm|wind|monsoon/.test(hay)) return 'weather';
@@ -161,8 +169,64 @@ export function resolveSvgTopic(word: string, hint = ''): string {
   if (/photosynth|science|atom|molecul|biol|chemi|physic/.test(hay)) return 'science';
   if (/forest|leaf|tree|serene|calm|lake|plant|nature/.test(hay)) return 'nature';
   if (/arch|build|tower|bridge|temple|city|bank/.test(hay)) return 'architecture';
-  if (/happy|joy|elated|ecstatic|nostalg|courage|emoti|benevolent/.test(hay)) return 'emotions';
+  if (/happy|joy|elated|ecstatic|nostalg|emoti/.test(hay)) return 'emotions';
   return 'abstract';
+}
+
+const STYLE_DIRECTIONS: Record<VisualGenerationStyle, string> = {
+  educational:
+    'clear, colorful educational visual illustration designed for students so the exact word meaning is obvious at a single glance, warm daylight, clean composition',
+  realistic:
+    'crisp natural editorial photograph with authentic objects, real-world environment, soft natural lighting, and clear focal subject',
+  vector:
+    'modern clean flat-shaded educational vector artwork with crisp geometry, balanced composition, and vivid color hierarchy',
+  '3d':
+    'polished studio 3D conceptual diorama with soft ambient lighting, tactile materials, and a clear central metaphor',
+  watercolor:
+    'warm hand-painted watercolor editorial illustration with expressive brushwork, soft sunlit washes, and storytelling depth',
+  editorial:
+    'refined literary magazine editorial illustration capturing the conceptual essence thoughtfully without clutter',
+  minimalist:
+    'clean minimalist symbolic composition with high clarity, generous breathing room, and unmistakable visual contrast',
+  anime:
+    'richly detailed Japanese anime background/scene art where the environment and action unmistakably show the word meaning (avoid generic unrelated character headshots)',
+};
+
+export function buildVisualPrompt(options: {
+  word: string;
+  partOfSpeech?: string;
+  definition: string;
+  abstractMeaning?: string;
+  visualDescription?: string;
+  visualConcept?: string;
+  forbiddenVisualElements?: string[];
+  style?: VisualGenerationStyle;
+}): string {
+  const styleKey: VisualGenerationStyle =
+    options.style && STYLE_DIRECTIONS[options.style] ? options.style : 'educational';
+  const styleDirective = STYLE_DIRECTIONS[styleKey];
+  const visualFocus =
+    options.visualDescription?.trim() ||
+    options.visualConcept?.trim() ||
+    options.definition.trim();
+
+  const forbiddenList = [
+    ...(options.forbiddenVisualElements || []),
+    ...(styleKey === 'anime'
+      ? []
+      : ['unrelated anime character portraits', 'generic stock watermarks']),
+  ];
+  const forbiddenClause =
+    forbiddenList.length > 0
+      ? ` Strictly EXCLUDE: ${Array.from(new Set(forbiddenList)).join(', ')}.`
+      : '';
+
+  return `Create a clear, high-clarity visual depicting the exact English vocabulary meaning of "${options.word}"${options.partOfSpeech ? ` (${options.partOfSpeech})` : ''}.
+Exact intended meaning: "${options.definition}".
+${options.abstractMeaning ? `Contextual usage: "${options.abstractMeaning}".` : ''}
+Visual scene to show: ${visualFocus}.
+Art direction: ${styleDirective}.
+Framing rules: full natural scene framing (never cropped heads or awkward close-ups), clear focal subject, NO embedded text, NO letters, NO words, NO labels, and NO watermarks anywhere in the image.${forbiddenClause}`;
 }
 
 /**

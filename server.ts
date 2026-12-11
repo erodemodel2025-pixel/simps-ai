@@ -29,7 +29,7 @@ import {
 import {
   applyCandidateFiltersAndSort,
   FALLBACK_LEXICON,
-  fetchAutocompleteSuggestions,
+  fetchAutocompleteSuggestionsDetailed,
   fetchDatamuseWords,
   fetchFreeDictionaryEntry,
   fetchFullDictionaryData,
@@ -77,6 +77,7 @@ import type {
   ThesaurusPosTab,
   ThesaurusSort,
   TrainerCategory,
+  VisualGenerationStyle,
   VisualSceneConcept,
   WordAssistantStyle,
   WordEnhanceMode,
@@ -507,15 +508,33 @@ export function createApp(): express.Express {
       res.status(400).json({ error: 'Please enter a word to generate a concept visual.' });
       return;
     }
+    const partOfSpeech = sanitizeInputText(req.body?.partOfSpeech, 40) || undefined;
     const definition = sanitizeInputText(req.body?.definition, 400) || word;
     const abstractMeaning = sanitizeInputText(req.body?.abstractMeaning, 300) || undefined;
+    const visualDescription = sanitizeInputText(req.body?.visualDescription, 300) || undefined;
+    const validStyles: VisualGenerationStyle[] = [
+      'educational',
+      'realistic',
+      'vector',
+      '3d',
+      'watercolor',
+      'editorial',
+      'minimalist',
+      'anime',
+    ];
+    const style: VisualGenerationStyle = validStyles.includes(req.body?.style)
+      ? req.body.style
+      : 'educational';
     const regenerate = Boolean(req.body?.regenerate);
 
     try {
       const image = await generateNanoBananaConceptImage({
         word,
+        partOfSpeech,
         definition,
         abstractMeaning,
+        visualDescription,
+        style,
         regenerate,
       });
       res.json({ image });
@@ -716,14 +735,17 @@ export function createApp(): express.Express {
   app.get('/api/discover/suggest', async (req, res) => {
     const q = sanitizeDiscoveryQuery(req.query?.q);
     if (q.length < 2 || hasPatternSyntax(q)) {
-      res.json({ suggestions: [] });
+      res.json({ suggestions: [], items: [] });
       return;
     }
     try {
-      const suggestions = await fetchAutocompleteSuggestions(q);
-      res.json({ suggestions });
+      const items = await fetchAutocompleteSuggestionsDetailed(q);
+      res.json({
+        suggestions: items.map((i) => i.word),
+        items,
+      });
     } catch {
-      res.json({ suggestions: [] });
+      res.json({ suggestions: [], items: [] });
     }
   });
 

@@ -1101,4 +1101,19 @@ export interface SmartSearchResult {
   };
 }
 
+export interface AutocompleteSuggestionItem {
+  word: string;
+  partOfSpeech?: string;
+  shortMeaning?: string;
+  tamilMeaning?: string;
+}
 
+export type VisualGenerationStyle =
+  | 'educational'
+  | 'realistic'
+  | 'vector'
+  | '3d'
+  | 'watercolor'
+  | 'editorial'
+  | 'minimalist'
+  | 'anime';

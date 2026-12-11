@@ -1,5 +1,6 @@
 import type {
   AnniyanInvestigationResult,
+  AutocompleteSuggestionItem,
   CreativeWritingResult,
   DiscoveryFilters,
   DiscoverySearchResult,
@@ -29,6 +30,7 @@ import type {
   ThesaurusSort,
   TrainerCategory,
   TrainerCollectionResult,
+  VisualGenerationStyle,
   VisualImageItem,
   WordAssistantResponse,
   WordAssistantStyle,
@@ -145,16 +147,33 @@ export async function checkApiHealth(): Promise<{ ok: boolean; aiConfigured: boo
   }
 }
 
-export async function fetchSuggestionsApi(query: string): Promise<string[]> {
+export async function fetchAutocompleteItemsApi(
+  query: string,
+  signal?: AbortSignal
+): Promise<AutocompleteSuggestionItem[]> {
   if (query.trim().length < 2) return [];
   try {
-    const res = await fetch(`/api/discover/suggest?q=${encodeURIComponent(query.trim())}`);
+    const res = await fetch(`/api/discover/suggest?q=${encodeURIComponent(query.trim())}`, {
+      signal,
+    });
     if (!res.ok) return [];
-    const data = (await res.json()) as { suggestions?: string[] };
-    return data.suggestions || [];
-  } catch {
+    const data = (await res.json()) as {
+      suggestions?: string[];
+      items?: AutocompleteSuggestionItem[];
+    };
+    if (Array.isArray(data.items) && data.items.length > 0) {
+      return data.items;
+    }
+    return (data.suggestions || []).map((word) => ({ word }));
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
     return [];
   }
+}
+
+export async function fetchSuggestionsApi(query: string): Promise<string[]> {
+  const items = await fetchAutocompleteItemsApi(query);
+  return items.map((i) => i.word);
 }
 
 export function smartExploreSearchApi(
@@ -264,8 +283,11 @@ export function wordAssistantApi(options: {
 
 export function generateConceptImageApi(options: {
   word: string;
+  partOfSpeech?: string;
   definition: string;
   abstractMeaning?: string;
+  visualDescription?: string;
+  style?: VisualGenerationStyle;
   regenerate?: boolean;
 }) {
   return postJson<{ image: VisualImageItem }>('/api/word/generate-concept-image', options);

@@ -18,10 +18,24 @@ export type ConceptIllustrationTopic =
   | 'wander'
   | 'architecture'
   | 'linguistics'
+  | 'creative'
+  | 'metaphor'
+  | 'courage'
+  | 'ambiguous'
+  | 'serendipity'
+  | 'resilient'
+  | 'benevolent'
   | 'abstract';
 
 export function resolveConceptTopic(word: string, hint = ''): ConceptIllustrationTopic {
   const hay = `${word} ${hint}`.toLowerCase();
+  if (/creativ|imagin|invent|origin.*idea|art.*design/.test(hay)) return 'creative';
+  if (/metaphor|figure of speech|symbolic comparison|allegor/.test(hay)) return 'metaphor';
+  if (/courage|brav|valor|boldness|face fear/.test(hay)) return 'courage';
+  if (/ambiguous|double meaning|more than one interpretation|equivocal/.test(hay)) return 'ambiguous';
+  if (/serendipit|happy chance|fortunate.*discover/.test(hay)) return 'serendipity';
+  if (/resilien|recover.*strength|bounce back|sprout.*stone/.test(hay)) return 'resilient';
+  if (/benevolen|kind-hearted|charit|philanthrop|desiring good/.test(hay)) return 'benevolent';
   if (/bibliophil|book|read|librar|literat|story|poet|author|novel|eloquent/.test(hay)) return 'books';
   if (/polyglot|multilingual|speaks many languages|translat/.test(hay)) return 'polyglot';
   if (/petrichor|rain|cloud|storm|wind|aurora|sky|weather|monsoon/.test(hay)) return 'weather';
@@ -37,7 +51,7 @@ export function resolveConceptTopic(word: string, hint = ''): ConceptIllustratio
   if (/photosynth|science|atom|molecul|biol|chemi|physic|lab/.test(hay)) return 'science';
   if (/serene|calm|peaceful|forest|leaf|tree|verdant|plant|earth|flower|nature|ocean|lake/.test(hay)) return 'nature';
   if (/arch|build|tower|bridge|temple|city|colonnade|dome|bank/.test(hay)) return 'architecture';
-  if (/happy|joy|elated|ecstatic|love|sad|nostalg|courage|fear|emoti|sonder|euphor|kind|benevolent/.test(hay)) return 'emotions';
+  if (/happy|joy|elated|ecstatic|love|sad|nostalg|fear|emoti|sonder|euphor/.test(hay)) return 'emotions';
   if (/etymolog|root|affix|grammar|syntax|phonetic|linguist|word|bat/.test(hay)) return 'linguistics';
   return 'abstract';
 }
@@ -179,6 +193,13 @@ export const WordConceptIllustrationSVG: React.FC<{
     wander: { bg: '#ECFDF5', a: '#10B981', b: '#2563EB', c: '#FFB703' },
     architecture: { bg: '#FEFCE8', a: '#D97706', b: '#141933', c: '#FF5A5F' },
     linguistics: { bg: '#F5F3FF', a: '#6D28D9', b: '#10B981', c: '#FF5A5F' },
+    creative: { bg: '#FFF7ED', a: '#F59E0B', b: '#6D28D9', c: '#06B6D4' },
+    metaphor: { bg: '#F5F3FF', a: '#6D28D9', b: '#F59E0B', c: '#10B981' },
+    courage: { bg: '#FEF3C7', a: '#EA580C', b: '#2563EB', c: '#FFB703' },
+    ambiguous: { bg: '#F1F5F9', a: '#475569', b: '#6D28D9', c: '#0891B2' },
+    serendipity: { bg: '#EEF2FF', a: '#4F46E5', b: '#FFB703', c: '#10B981' },
+    resilient: { bg: '#ECFDF5', a: '#059669', b: '#64748B', c: '#FFB703' },
+    benevolent: { bg: '#FFF1F2', a: '#E11D48', b: '#10B981', c: '#F59E0B' },
     abstract: { bg: '#F5F3FF', a: '#6D28D9', b: '#FF5A5F', c: '#06B6D4' },
   };
   const p = palette[topic] || palette.abstract;
@@ -389,6 +410,85 @@ export const WordConceptIllustrationSVG: React.FC<{
             <text x="160" y="101" textAnchor="middle" fill="#FFFFFF" fontSize="16" fontWeight="800">+LOGY</text>
             <rect x="200" y="66" width="56" height="56" rx="12" fill={p.c} stroke="#141933" strokeWidth="2.5" />
             <text x="228" y="101" textAnchor="middle" fill="#FFFFFF" fontSize="16" fontWeight="800">MEAN</text>
+          </g>
+        )}
+
+        {topic === 'creative' && (
+          <g>
+            {/* Glowing lightbulb of original ideas + paintbrush + open sketchbook */}
+            <circle cx="160" cy="66" r="30" fill={p.a} fillOpacity="0.22" />
+            <path d="M142 68C142 54 150 44 160 44C170 44 178 54 178 68C178 76 172 82 170 90H150C148 82 142 76 142 68Z" fill="#FEF08A" stroke="#141933" strokeWidth="2.5" />
+            <rect x="150" y="90" width="20" height="10" rx="3" fill="#94A3B8" stroke="#141933" strokeWidth="2" />
+            <path d="M160 28V36M126 44L133 50M194 44L187 50" stroke={p.a} strokeWidth="3" strokeLinecap="round" />
+            <rect x="82" y="114" width="156" height="44" rx="10" fill="#FFFFFF" stroke="#141933" strokeWidth="2.5" />
+            <circle cx="114" cy="136" r="10" fill={p.b} />
+            <polygon points="160,124 174,148 146,148" fill={p.c} />
+            <rect x="192" y="126" width="24" height="20" rx="4" fill={p.a} />
+          </g>
+        )}
+
+        {topic === 'metaphor' && (
+          <g>
+            {/* Symbolic bridge connecting two distinct spheres of meaning */}
+            <circle cx="88" cy="96" r="30" fill="#FFFFFF" stroke={p.a} strokeWidth="2.5" />
+            <circle cx="88" cy="96" r="14" fill={p.b} fillOpacity="0.8" />
+            <circle cx="232" cy="96" r="30" fill="#FFFFFF" stroke={p.c} strokeWidth="2.5" />
+            <polygon points="232,78 244,108 220,108" fill={p.c} />
+            <path d="M118 90C138 56 182 56 202 90" stroke={p.a} strokeWidth="4" strokeLinecap="round" />
+            <path d="M118 102C138 134 182 134 202 102" stroke={p.b} strokeWidth="3" strokeDasharray="5 5" strokeLinecap="round" />
+            <circle cx="160" cy="64" r="7" fill={p.b} />
+          </g>
+        )}
+
+        {topic === 'courage' && (
+          <g>
+            {/* Rising sunrise behind high mountain summit */}
+            <circle cx="230" cy="54" r="24" fill="#FDE047" stroke="#EA580C" strokeWidth="2.5" />
+            <path d="M44 156L138 54L214 156H44Z" fill="#64748B" stroke="#141933" strokeWidth="2.5" strokeLinejoin="round" />
+            <path d="M150 156L210 90L276 156H150Z" fill="#94A3B8" stroke="#141933" strokeWidth="2.5" strokeLinejoin="round" />
+            <path d="M138 54V28" stroke="#141933" strokeWidth="3" strokeLinecap="round" />
+            <path d="M138 28L166 37L138 46Z" fill={p.a} stroke="#141933" strokeWidth="2" strokeLinejoin="round" />
+          </g>
+        )}
+
+        {topic === 'ambiguous' && (
+          <g>
+            {/* Two-way crossroads sign + dual interpretation horizon */}
+            <path d="M62 154C96 130 132 126 160 126C188 126 224 130 258 154" stroke="#94A3B8" strokeWidth="14" strokeLinecap="round" />
+            <rect x="154" y="64" width="12" height="92" rx="4" fill="#78350F" stroke="#141933" strokeWidth="2.5" />
+            <path d="M154 74H96L82 86L96 98H154V74Z" fill={p.b} stroke="#141933" strokeWidth="2.5" strokeLinejoin="round" />
+            <path d="M166 92H224L238 104L224 116H166V92Z" fill={p.c} stroke="#141933" strokeWidth="2.5" strokeLinejoin="round" />
+          </g>
+        )}
+
+        {topic === 'serendipity' && (
+          <g>
+            {/* Winding trail opening onto unexpected golden starlight */}
+            <path d="M66 146C106 142 120 100 156 102C186 104 198 70 232 68" stroke={p.a} strokeWidth="4" strokeDasharray="7 6" strokeLinecap="round" />
+            <circle cx="88" cy="128" r="22" fill="#FFFFFF" stroke="#141933" strokeWidth="2.5" />
+            <path d="M88 112L93 128L88 144L83 128Z" fill={p.b} />
+            <path d="M236 44L244 64L264 72L244 80L236 100L228 80L208 72L228 64Z" fill={p.b} stroke="#141933" strokeWidth="2" />
+            <circle cx="204" cy="124" r="12" fill={p.c} fillOpacity="0.85" stroke="#141933" strokeWidth="2" />
+          </g>
+        )}
+
+        {topic === 'resilient' && (
+          <g>
+            {/* Green plant rising brightly out of split gray rock */}
+            <path d="M86 154L110 116L152 124L138 154H86Z" fill="#94A3B8" stroke="#141933" strokeWidth="2.5" strokeLinejoin="round" />
+            <path d="M164 154L178 122L222 114L234 154H164Z" fill="#64748B" stroke="#141933" strokeWidth="2.5" strokeLinejoin="round" />
+            <path d="M160 150V66" stroke={p.a} strokeWidth="4" strokeLinecap="round" />
+            <path d="M160 96C132 96 124 72 138 56C154 58 160 76 160 96Z" fill={p.a} stroke="#141933" strokeWidth="2.5" />
+            <path d="M160 80C188 80 196 56 182 40C166 42 160 60 160 80Z" fill="#34D399" stroke="#141933" strokeWidth="2.5" />
+          </g>
+        )}
+
+        {topic === 'benevolent' && (
+          <g>
+            {/* Warm caring hands cradling a heart & growing leaf */}
+            <circle cx="160" cy="64" r="24" fill={p.a} fillOpacity="0.2" />
+            <path d="M142 60C142 48 156 44 160 54C164 44 178 48 178 60C178 74 160 86 160 86C160 86 142 74 142 60Z" fill={p.a} stroke="#141933" strokeWidth="2.5" />
+            <path d="M84 118C104 114 128 134 156 138H164C192 134 216 114 236 118L228 148C194 156 126 156 92 148Z" fill="#FDE68A" stroke="#141933" strokeWidth="2.5" strokeLinejoin="round" />
           </g>
         )}
 

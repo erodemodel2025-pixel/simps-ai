@@ -1,4 +1,5 @@
 import type {
+  AutocompleteSuggestionItem,
   CandidateRelation,
   DiscoveryFilters,
   DiscoverySearchResult,
@@ -462,6 +463,18 @@ export const FALLBACK_LEXICON: {
     syns: ['unclear', 'vague', 'equivocal', 'cryptic'],
     ants: ['clear', 'explicit', 'definite'],
   },
+  {
+    word: 'creative',
+    pos: 'adjective',
+    phonetic: 'kree-AY-tiv',
+    ipa: '/kriˈeɪtɪv/',
+    def: 'Using imagination and original ideas to make, design, or express something new.',
+    tamil: 'படைப்பாற்றல் மிக்க; புதிய யோசனைகளை உருவாக்கும்',
+    etymology: 'From Latin "creātīvus", from "creāre" ("to create").',
+    example: 'She sketched a creative lantern design out of recycled glass.',
+    syns: ['imaginative', 'inventive', 'original', 'innovative'],
+    ants: ['unimaginative', 'conventional'],
+  },
 ];
 
 // Curated Research Datasets for Specialized Modes (Palindromes, Pangrams, Contronyms, Homonyms, Roots, Idioms, Phrasal Verbs, Unusual)
@@ -659,43 +672,213 @@ export async function fetchDatamuseWords(
   }
 }
 
-export async function fetchAutocompleteSuggestions(query: string): Promise<string[]> {
+/**
+ * General Sense-Selection & POS Prioritization Engine.
+ * Prevents niche/specialized noun definitions (e.g., Free Dictionary API placing
+ * "creative (noun): A person directly involved in a creative marketing process" before adjective)
+ * from overriding broad everyday English meanings.
+ */
+export function selectBestPrimarySense(
+  allPartsOfSpeech: PosDefinitionGroup[],
+  _word = ''
+): {
+  orderedGroups: PosDefinitionGroup[];
+  primaryPos: string;
+  primaryDef: {
+    definition: string;
+    example?: string;
+    synonyms?: string[];
+    antonyms?: string[];
+  } | null;
+} {
+  if (!allPartsOfSpeech || allPartsOfSpeech.length === 0) {
+    return { orderedGroups: [], primaryPos: 'word', primaryDef: null };
+  }
+
+  const scoreDefinition = (pos: string, defText: string, hasExample: boolean): number => {
+    const lowerPos = pos.toLowerCase().trim();
+    const lowerDef = defText.toLowerCase();
+    let score = 50;
+
+    // Penalize niche/jargon/archaic/specialized senses so everyday meaning wins first
+    if (
+      /\b(marketing|advertising|agency|slang|archaic|obsolete|heraldry|dialect|baseball|cricket|nautical|law|computing|dated|vulgar|derogatory|humorous)\b/i.test(
+        lowerDef
+      )
+    ) {
+      score -= 40;
+    }
+    if (/^a person directly involved in\b/i.test(lowerDef)) {
+      score -= 45;
+    }
+    if (/\b(plural of|alternative spelling|alternative form|archaic form|past tense of)\b/i.test(lowerDef)) {
+      score -= 50;
+    }
+
+    // Broad everyday POS weighting (adjective/verb/core noun slightly favored over specialized nominalizations)
+    if (lowerPos === 'adjective') score += 14;
+    else if (lowerPos === 'verb') score += 10;
+    else if (lowerPos === 'noun') score += 6;
+    else if (lowerPos === 'adverb') score += 4;
+
+    if (hasExample) score += 6;
+    if (defText.length >= 20 && defText.length <= 160) score += 6;
+
+    return score;
+  };
+
+  const scoredGroups = allPartsOfSpeech
+    .map((group) => {
+      const scoredDefs = [...group.definitions]
+        .map((def, idx) => ({
+          def,
+          score: scoreDefinition(group.partOfSpeech, def.definition, Boolean(def.example)) - idx * 2,
+        }))
+        .sort((a, b) => b.score - a.score);
+
+      return {
+        group: {
+          partOfSpeech: group.partOfSpeech,
+          definitions: scoredDefs.map((d) => d.def),
+        },
+        topScore: scoredDefs[0]?.score ?? -100,
+      };
+    })
+    .sort((a, b) => b.topScore - a.topScore);
+
+  const orderedGroups = scoredGroups.map((item) => item.group);
+  const primaryGroup = orderedGroups[0];
+  return {
+    orderedGroups,
+    primaryPos: primaryGroup?.partOfSpeech || 'word',
+    primaryDef: primaryGroup?.definitions?.[0] || null,
+  };
+}
+
+function mapDatamusePosTag(tags?: string[]): string | undefined {
+  const posList = extractPosFromTags(tags);
+  return posList[0];
+}
+
+function trimShortMeaning(raw?: string): string {
+  if (!raw) return '';
+  const cleaned = raw.replace(/\s+/g, ' ').trim();
+  if (cleaned.length <= 88) return cleaned;
+  return `${cleaned.slice(0, 85).replace(/[,;:\s]+$/, '')}...`;
+}
+
+export async function fetchAutocompleteSuggestionsDetailed(
+  query: string
+): Promise<AutocompleteSuggestionItem[]> {
   const clean = query.trim();
   if (clean.length < 2) return [];
-  const cacheKey = `sug:${clean.toLowerCase()}`;
-  const cached = getCached<string[]>(cacheKey);
+  const lower = clean.toLowerCase();
+  const cacheKey = `sug_rich:${lower}`;
+  const cached = getCached<AutocompleteSuggestionItem[]>(cacheKey);
   if (cached) return cached;
 
-  try {
-    const params = new URLSearchParams({ s: clean, max: '8' });
-    const dmKey = process.env.DATAMUSE_API_KEY?.trim();
-    if (dmKey) params.set('k', dmKey);
-    const res = await fetch(`https://api.datamuse.com/sug?${params.toString()}`, {
-      headers: buildDatamuseHeaders(),
-      signal: AbortSignal.timeout(1800),
+  const localLookup = new Map<string, AutocompleteSuggestionItem>();
+  for (const item of CURATED_BILINGUAL_LEXICON) {
+    localLookup.set(item.word.toLowerCase(), {
+      word: item.word,
+      partOfSpeech: item.pos,
+      shortMeaning: trimShortMeaning(item.def),
+      tamilMeaning: item.tamil,
     });
-    if (res.ok) {
-      const items = (await res.json()) as { word: string }[];
-      const words = items.map((i) => i.word).filter(Boolean).slice(0, 8);
-      if (words.length > 0) {
-        setCached(cacheKey, words);
-        return words;
+  }
+  for (const item of FALLBACK_LEXICON) {
+    if (!localLookup.has(item.word.toLowerCase())) {
+      localLookup.set(item.word.toLowerCase(), {
+        word: item.word,
+        partOfSpeech: item.pos,
+        shortMeaning: trimShortMeaning(item.def),
+        tamilMeaning: item.tamil,
+      });
+    }
+  }
+
+  const localMatches = Array.from(localLookup.values())
+    .filter((item) => item.word.toLowerCase().startsWith(lower))
+    .slice(0, 6);
+
+  const merged: AutocompleteSuggestionItem[] = [];
+  const seen = new Set<string>();
+  const pushUnique = (item: AutocompleteSuggestionItem) => {
+    const key = item.word.trim().toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    merged.push(item);
+  };
+
+  // Exact prefix match from verified local lexicon goes first when present
+  for (const item of localMatches) {
+    if (item.word.toLowerCase() === lower) pushUnique(item);
+  }
+
+  try {
+    const dmKey = process.env.DATAMUSE_API_KEY?.trim();
+    const sugParams = new URLSearchParams({ s: clean, max: '8' });
+    const spParams = new URLSearchParams({ sp: `${clean}*`, md: 'dp', max: '8' });
+    if (dmKey) {
+      sugParams.set('k', dmKey);
+      spParams.set('k', dmKey);
+    }
+
+    const [sugRes, spRes] = await Promise.all([
+      fetch(`https://api.datamuse.com/sug?${sugParams.toString()}`, {
+        headers: buildDatamuseHeaders(),
+        signal: AbortSignal.timeout(1400),
+      }).catch(() => null),
+      fetch(`https://api.datamuse.com/words?${spParams.toString()}`, {
+        headers: buildDatamuseHeaders(),
+        signal: AbortSignal.timeout(1400),
+      }).catch(() => null),
+    ]);
+
+    const defIndex = new Map<string, { partOfSpeech?: string; shortMeaning?: string }>();
+    if (spRes && spRes.ok) {
+      const spItems = (await spRes.json()) as DatamuseWordRaw[];
+      for (const raw of spItems) {
+        const key = raw.word.toLowerCase();
+        const defText = cleanDatamuseDef(raw.defs);
+        defIndex.set(key, {
+          partOfSpeech: mapDatamusePosTag(raw.tags),
+          shortMeaning: trimShortMeaning(defText),
+        });
+      }
+    }
+
+    if (sugRes && sugRes.ok) {
+      const sugItems = (await sugRes.json()) as { word: string }[];
+      for (const s of sugItems) {
+        const w = s.word?.trim();
+        if (!w) continue;
+        const local = localLookup.get(w.toLowerCase());
+        const dmMeta = defIndex.get(w.toLowerCase());
+        pushUnique({
+          word: local?.word || w,
+          partOfSpeech: local?.partOfSpeech || dmMeta?.partOfSpeech,
+          shortMeaning: local?.shortMeaning || dmMeta?.shortMeaning,
+          tamilMeaning: local?.tamilMeaning,
+        });
       }
     }
   } catch {
-    // Fall back to local prefix matches
+    // Graceful fallback to local prefix matches
   }
 
-  const lower = clean.toLowerCase();
-  const mergedLocal = Array.from(
-    new Set([
-      ...CURATED_BILINGUAL_LEXICON.map((c) => c.word),
-      ...FALLBACK_LEXICON.map((f) => f.word),
-    ])
-  );
-  return mergedLocal
-    .filter((w) => w.toLowerCase().startsWith(lower))
-    .slice(0, 8);
+  for (const item of localMatches) {
+    pushUnique(item);
+  }
+
+  const out = merged.slice(0, 8);
+  if (out.length > 0) setCached(cacheKey, out);
+  return out;
+}
+
+export async function fetchAutocompleteSuggestions(query: string): Promise<string[]> {
+  const items = await fetchAutocompleteSuggestionsDetailed(query);
+  return items.map((i) => i.word);
 }
 
 export async function fetchWiktionaryDetails(word: string): Promise<{
@@ -929,8 +1112,7 @@ export async function fetchFastDictionaryCore(
     return { data: null, timedOut: sawTimeout };
   }
 
-  const firstGroup = allPartsOfSpeech[0];
-  const firstDef = firstGroup?.definitions?.[0];
+  const { orderedGroups, primaryPos, primaryDef } = selectBestPrimarySense(allPartsOfSpeech, clean);
   const rawFreq = exactMatchDm ? extractFrequencyFromTags(exactMatchDm.tags) : undefined;
   const syllables =
     exactMatchDm?.numSyllables || Math.max(1, (clean.match(/[aeiouy]+/gi) || []).length);
@@ -941,10 +1123,10 @@ export async function fetchFastDictionaryCore(
     ipa: ipa || phonetic,
     audioUrl,
     syllables,
-    allPartsOfSpeech,
-    primaryPos: firstGroup?.partOfSpeech || extractPosFromTags(exactMatchDm?.tags)[0] || 'word',
-    shortDefinition: firstDef?.definition || dmDefFallback || '',
-    example: firstDef?.example || '',
+    allPartsOfSpeech: orderedGroups,
+    primaryPos: primaryPos || extractPosFromTags(exactMatchDm?.tags)[0] || 'word',
+    shortDefinition: primaryDef?.definition || dmDefFallback || '',
+    example: primaryDef?.example || '',
     synonyms: Array.from(synSet).filter((s) => s.toLowerCase() !== clean).slice(0, 12),
     antonyms: Array.from(antSet).filter((a) => a.toLowerCase() !== clean).slice(0, 8),
     relatedWords: [],
@@ -1107,11 +1289,10 @@ export async function fetchFullDictionaryData(word: string): Promise<FullExterna
   const syllables =
     exactMatchDm?.numSyllables || Math.max(1, (clean.match(/[aeiouy]+/gi) || []).length);
 
-  const firstGroup = allPartsOfSpeech[0];
-  const firstDef = firstGroup?.definitions?.[0];
+  const { orderedGroups, primaryPos, primaryDef } = selectBestPrimarySense(allPartsOfSpeech, clean);
   const dmDefFallback = cleanDatamuseDef(exactMatchDm?.defs);
-  const shortDefinition = firstDef?.definition || dmDefFallback || curated?.def || '';
-  const example = curated?.examples?.[0]?.sentence || firstDef?.example || fb?.example || '';
+  const shortDefinition = primaryDef?.definition || dmDefFallback || curated?.def || '';
+  const example = curated?.examples?.[0]?.sentence || primaryDef?.example || fb?.example || '';
 
   const out: FullExternalDictionaryData = {
     word: primaryFd?.word || curated?.word || fb?.word || word.trim(),
@@ -1119,8 +1300,8 @@ export async function fetchFullDictionaryData(word: string): Promise<FullExterna
     ipa: ipa || phonetic,
     audioUrl,
     syllables,
-    allPartsOfSpeech,
-    primaryPos: firstGroup?.partOfSpeech || curated?.pos || extractPosFromTags(exactMatchDm?.tags)[0] || 'word',
+    allPartsOfSpeech: orderedGroups,
+    primaryPos: primaryPos || curated?.pos || extractPosFromTags(exactMatchDm?.tags)[0] || 'word',
     shortDefinition,
     example,
     synonyms: Array.from(synSet).filter((s) => s.toLowerCase() !== clean).slice(0, 15),
