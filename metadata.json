@@ -1,0 +1,6 @@
+{
+  "name": "SIMPS AI",
+  "description": "AI-powered vocabulary discovery and linguistic intelligence platform. There is a word for that. Created & Developed by SHARAN V.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

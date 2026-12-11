@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="18" fill="#141933" />
+  <path
+    d="M42.5 18.5C42.5 14.9 37.8 12.5 31.8 12.5C24.8 12.5 20 16.3 20 21.4C20 27.1 25.7 29.4 32.5 31.4C39.2 33.4 44 35.8 44 41.8C44 47.4 38.4 51.5 30.8 51.5C23.8 51.5 19.2 48.3 18.5 43.8"
+    stroke="url(#simpsFavGrad)"
+    stroke-width="6.5"
+    stroke-linecap="round"
+  />
+  <path
+    d="M47 13L49.1 18.2L54.3 20.3L49.1 22.4L47 27.6L44.9 22.4L39.7 20.3L44.9 18.2L47 13Z"
+    fill="#FFB703"
+  />
+  <defs>
+    <linearGradient id="simpsFavGrad" x1="18" y1="13" x2="45" y2="51" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF5A5F" />
+      <stop offset="0.52" stop-color="#6D28D9" />
+      <stop offset="1" stop-color="#06B6D4" />
+    </linearGradient>
+  </defs>
+</svg>

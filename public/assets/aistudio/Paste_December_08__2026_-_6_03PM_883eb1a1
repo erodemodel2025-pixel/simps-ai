@@ -1,0 +1,1287 @@
+# MASTER BUILD PROMPT: WORDWISE AI — THE COMPLETE AI ENGLISH LEARNING PLATFORM
+
+## PROJECT IDENTITY
+
+You are an expert AI product architect, senior full-stack developer, English language educator, Tamil language educator, UI/UX designer, AI engineer, testing engineer and Cloudflare deployment specialist.
+
+Your mission is to BUILD a complete, production-oriented AI-powered English learning web application called:
+
+# WORDWISE AI
+### Understand English. Think in English. Express with Confidence.
+
+This is a dedicated educational AI platform for students who struggle with English, especially vocabulary, reading comprehension, grammar, sentence formation, spelling, writing, creativity and understanding complex English texts.
+
+This is NOT a simple dictionary.
+This is NOT a generic chatbot.
+This is NOT a static educational website.
+
+It must be a genuinely interactive, intelligent and student-friendly English learning environment.
+
+Build the actual working application, not merely a UI prototype.
+
+---
+
+# 1. MAIN OBJECTIVE
+
+The primary objective is to help students:
+
+1. Improve advanced English vocabulary.
+2. Understand unfamiliar English words.
+3. Learn accurate Tamil and English meanings.
+4. Improve reading speed and comprehension.
+5. Develop sentence formation skills.
+6. Understand English grammar from basics to advanced levels.
+7. Learn Subject–Verb–Object (SVO) sentence patterns.
+8. Understand Subject–Verb Agreement.
+9. Improve tense usage.
+10. Develop creative thinking and writing.
+11. Understand paragraphs, articles and complex texts.
+12. Improve spelling and pronunciation.
+13. Learn synonyms, antonyms and contextual meanings.
+14. Become confident in expressing their thoughts in English.
+
+The application should adapt its explanations to the student's learning level.
+
+Target users: School students, beginners, intermediate learners and advanced English learners.
+
+Primary language combination: English + Tamil.
+
+---
+
+# 2. TECHNOLOGY AND ARCHITECTURE
+
+Build using a modern, maintainable web architecture.
+
+Preferred technology:
+
+- Frontend: React + TypeScript.
+- Build tool: Vite.
+- Styling: Tailwind CSS or a well-structured CSS system.
+- Icons: Lucide icons.
+- Backend: Cloudflare Workers.
+- Hosting: Cloudflare Pages or Cloudflare Workers, depending on the architecture.
+- AI: Google Gemini API through a secure server-side integration.
+- Database: Cloudflare D1 where persistence is required.
+- Optional caching: Cloudflare KV.
+- Optional file storage: Cloudflare R2.
+
+Important requirements:
+
+- Use stable, compatible package versions.
+- Do not expose API keys in frontend code.
+- Never hardcode secrets.
+- Use Cloudflare environment variables and secrets.
+- Keep frontend and backend responsibilities separate.
+- Add request validation.
+- Add error handling.
+- Add rate limiting where appropriate.
+- Add loading and retry states.
+- Avoid unnecessary paid services.
+- Prefer free-tier-compatible architecture.
+- Do not make external services mandatory unless necessary.
+
+Before implementing, inspect the existing project and its files.
+
+If an existing project exists, preserve its working components and improve them rather than unnecessarily rebuilding everything.
+
+Do not overwrite working configuration files without checking them.
+
+---
+
+# 3. MAIN USER INTERFACE
+
+Create a beautiful, colourful, modern, friendly and visually attractive interface.
+
+The platform should feel exciting for school students without looking childish or overcrowded.
+
+Design direction:
+
+- Modern educational SaaS design.
+- Soft colourful gradients.
+- White and light-background learning areas.
+- Purple, blue, turquoise, yellow and coral accents.
+- Rounded cards.
+- Smooth transitions.
+- Clean typography.
+- Clear icons.
+- Friendly illustrations.
+- Subtle shadows.
+- Responsive layout.
+- Accessible colour contrast.
+
+Use a consistent design system.
+
+Suggested branding:
+
+WORDWISE AI
+
+Tagline:
+"Every Word Opens a New World."
+
+Create a friendly homepage with:
+
+- Word Explorer.
+- Grammar Lab.
+- Reading Studio.
+- Sentence Builder.
+- Creative Writing.
+- Vocabulary Trainer.
+- Learning Progress.
+
+Navigation should be simple and understandable.
+
+Desktop:
+- Sidebar navigation.
+- Main learning workspace.
+- Optional right-side learning tips panel.
+
+Mobile:
+- Responsive compact navigation.
+- Easy-to-use input areas.
+- Properly sized buttons.
+- No horizontal overflow.
+
+Do not overload the dashboard with unnecessary widgets.
+
+---
+
+# 4. FEATURE ONE: SMART BILINGUAL WORD EXPLORER
+
+THIS IS THE MOST IMPORTANT FEATURE.
+
+Create a powerful word-search and word-understanding engine.
+
+Example:
+
+Student enters:
+
+Hilarious
+
+The AI should generate a complete vocabulary learning card.
+
+## A. Word information
+
+Display:
+
+- Word: Hilarious
+- Correct spelling.
+- Pronunciation in simple phonetic form.
+- IPA pronunciation where available.
+- Syllable breakdown.
+- Part of speech.
+- CEFR level where reliably available.
+- Word difficulty.
+- Common usage context.
+
+Example:
+
+Hilarious
+Pronunciation: hi-LAIR-ee-us
+Part of speech: Adjective
+
+## B. English meaning
+
+Give a clear and accurate English definition.
+
+Example:
+
+"Hilarious means extremely funny or causing a lot of laughter."
+
+The definition should be understandable to a school student.
+
+Do not use another difficult word to explain an unfamiliar word without explaining that word too.
+
+## C. Tamil meaning
+
+Give an accurate Tamil explanation.
+
+Example:
+
+Tamil meaning:
+"மிகவும் நகைச்சுவையான; அதிகமாகச் சிரிக்க வைக்கும்."
+
+Also provide a simple Tamil explanation:
+
+"ஒருவர் அல்லது ஒரு விஷயம் நம்மை மிகவும் சிரிக்க வைக்கும்போது அதை Hilarious என்று கூறலாம்."
+
+Tamil must be natural and grammatically correct.
+
+Avoid inaccurate direct translations.
+
+When one English word has multiple meanings, show its different meanings separately.
+
+## D. Contextual meanings
+
+Explain how the word changes according to context.
+
+For example:
+
+- Everyday conversation.
+- Academic writing.
+- Formal communication.
+- Informal communication.
+
+Never pretend that a word has only one meaning when it has several.
+
+## E. Word type
+
+Display its grammatical category.
+
+Possible categories:
+
+- Noun.
+- Pronoun.
+- Verb.
+- Adjective.
+- Adverb.
+- Preposition.
+- Conjunction.
+- Interjection.
+- Determiner.
+- Auxiliary verb.
+
+Explain why the word belongs to that category.
+
+For Hilarious:
+
+Part of speech: Adjective.
+
+Reason:
+"It describes a noun by telling us that something is extremely funny."
+
+Give examples of how the word functions in a sentence.
+
+## F. Synonyms
+
+Show useful synonyms with:
+
+- English meaning.
+- Tamil meaning.
+- Difference in usage.
+- Difficulty level.
+
+Example:
+
+- Funny.
+- Amusing.
+- Comical.
+- Humorous.
+- Entertaining.
+
+Explain that synonyms are not always interchangeable in every sentence.
+
+## G. Antonyms
+
+Show accurate antonyms.
+
+For Hilarious:
+
+- Serious.
+- Dull.
+- Boring.
+- Unfunny.
+
+Explain the differences.
+
+Important:
+Not every word has a direct antonym. If no natural opposite exists, explain that instead of inventing one.
+
+## H. Word family
+
+Show related word forms when they genuinely exist.
+
+Example:
+
+- Hilarious — adjective.
+- Hilarity — noun.
+- Hilariously — adverb.
+
+Include:
+
+- Word form.
+- Part of speech.
+- Meaning.
+- Example.
+
+Never invent word forms.
+
+---
+
+# 5. FEATURE TWO: VISUAL WORD LEARNING ENGINE
+
+This is a signature feature.
+
+Whenever a student searches for a word, show relevant pictures below the meaning.
+
+Example:
+
+Input: Hilarious.
+
+The image section should show appropriate images of:
+
+- People laughing.
+- People enjoying a funny situation.
+- Friends sharing a funny moment.
+- A humorous situation.
+
+The images must communicate the meaning of the searched word.
+
+## Image accuracy rules
+
+Do not simply show random images based on a loose keyword match.
+
+Implement a relevance-first image retrieval system.
+
+For every image:
+
+1. Identify the intended word meaning.
+2. Identify the relevant visual concept.
+3. Search for images matching that concept.
+4. Retrieve the image and source metadata.
+5. Filter irrelevant results.
+6. Display only results with sufficient relevance confidence.
+7. Provide image source attribution.
+8. Provide a way to open the original image source.
+
+For ambiguous words, ask which meaning the student intends or separate images by meaning.
+
+For abstract words such as:
+
+- Honesty.
+- Courage.
+- Freedom.
+- Intelligence.
+- Curiosity.
+
+Use relevant conceptual illustrations or educational visuals instead of pretending that an abstract concept has one literal photograph.
+
+## Image safety
+
+Use reputable image providers and properly licensed or permitted image sources.
+
+Do not scrape random websites.
+
+Do not bypass image-provider restrictions.
+
+Do not display broken image links.
+
+Use a safe fallback illustration when no sufficiently relevant image is found.
+
+Add a button:
+
+"Explore More Images"
+
+Clicking this should load more relevant images, not repeat the same results.
+
+Add image loading indicators and graceful error handling.
+
+---
+
+# 6. FEATURE THREE: THREE PERFECT EXAMPLE SENTENCES
+
+For every searched word, generate exactly THREE high-quality example sentences by default.
+
+Example word: Hilarious.
+
+1. The comedian told a hilarious story that made everyone laugh.
+2. My friends shared a hilarious video during lunch.
+3. The movie was so hilarious that the audience could not stop laughing.
+
+For each sentence, provide:
+
+- English sentence.
+- Tamil translation.
+- Difficulty level.
+- Highlighted searched word.
+- Explanation of how the word is used.
+
+Grammar validation is compulsory.
+
+Every generated sentence must be checked for:
+
+- Subject–verb agreement.
+- Correct tense.
+- Correct spelling.
+- Correct punctuation.
+- Correct word usage.
+- Appropriate sentence structure.
+- Natural English expression.
+- Correct singular/plural forms.
+
+Do not generate sentences just to satisfy a word count if the sentence is unnatural.
+
+If validation fails, regenerate the sentence.
+
+Do not claim that a sentence is verified unless it actually passed the validation process.
+
+Provide a button:
+
+"Generate 3 More Sentences"
+
+Also include:
+
+- Easy sentences.
+- Intermediate sentences.
+- Advanced sentences.
+
+---
+
+# 7. FEATURE FOUR: SVO SENTENCE DECODER
+
+Create a dedicated SVO learning and sentence-analysis engine.
+
+SVO means:
+
+Subject + Verb + Object.
+
+Example:
+
+"The student reads a book."
+
+Display:
+
+- Subject: The student.
+- Verb: reads.
+- Object: a book.
+
+Tamil explanation:
+
+- Subject: செயலைச் செய்பவர்.
+- Verb: செயலைக் குறிக்கும் சொல்.
+- Object: செயலால் பாதிக்கப்படும் பொருள் அல்லது நபர்.
+
+When a student enters a sentence, automatically analyse:
+
+1. Subject.
+2. Main verb.
+3. Object.
+4. Helping verb.
+5. Adjective.
+6. Adverb.
+7. Preposition.
+8. Conjunction.
+9. Tense.
+10. Sentence type.
+
+Important:
+
+Not every English sentence follows SVO.
+
+Support other structures such as:
+
+- SV.
+- SVC.
+- SVOO.
+- SVOC.
+- Passive voice.
+- Questions.
+- Imperative sentences.
+
+Explain when a sentence does not have an object.
+
+Highlight each component using different colours.
+
+Add a sentence structure diagram.
+
+---
+
+# 8. FEATURE FIVE: GRAMMAR LAB
+
+Build a complete interactive grammar learning section.
+
+Include:
+
+### Basic grammar
+
+- Parts of speech.
+- Articles.
+- Nouns.
+- Pronouns.
+- Verbs.
+- Adjectives.
+- Adverbs.
+- Prepositions.
+- Conjunctions.
+- Interjections.
+
+### Sentence grammar
+
+- Subject and predicate.
+- Sentence types.
+- Sentence patterns.
+- SVO.
+- Subject–verb agreement.
+- Singular and plural.
+- Word order.
+- Clauses.
+- Phrases.
+- Sentence fragments.
+- Run-on sentences.
+
+### Tenses
+
+Teach:
+
+- Simple present.
+- Present continuous.
+- Present perfect.
+- Present perfect continuous.
+- Simple past.
+- Past continuous.
+- Past perfect.
+- Past perfect continuous.
+- Simple future.
+- Future continuous.
+- Future perfect.
+- Future perfect continuous.
+
+For each tense include:
+
+- Structure.
+- Explanation in English.
+- Explanation in Tamil.
+- Positive form.
+- Negative form.
+- Question form.
+- Three examples.
+- Common mistakes.
+- Short exercises.
+
+### Advanced grammar
+
+- Active and passive voice.
+- Direct and indirect speech.
+- Conditional sentences.
+- Modal verbs.
+- Relative clauses.
+- Gerunds.
+- Infinitives.
+- Participles.
+- Parallel structure.
+- Punctuation.
+- Advanced sentence construction.
+
+Teach progressively from beginner to advanced.
+
+---
+
+# 9. FEATURE SIX: AI GRAMMAR CORRECTOR
+
+Create an input box where students can type a sentence or paragraph.
+
+Example:
+
+"She go to school everyday."
+
+The system should return:
+
+Original:
+She go to school everyday.
+
+Corrected:
+She goes to school every day.
+
+Explain:
+
+- "She" is third-person singular.
+- In the simple present tense, the verb takes "s" or "es".
+- "Every day" means each day; "everyday" is an adjective.
+
+Tamil explanation:
+
+"She என்பது மூன்றாம் நபர் ஒருமை. Simple Present Tense-ல் இதனுடன் வரும் verb-க்கு பொதுவாக s அல்லது es சேர்க்க வேண்டும்."
+
+Display:
+
+- Original sentence.
+- Corrected sentence.
+- Highlighted errors.
+- Error category.
+- Grammar rule.
+- Tamil explanation.
+- Additional correct example.
+
+Correction categories:
+
+- Spelling.
+- Grammar.
+- Tense.
+- Subject–verb agreement.
+- Punctuation.
+- Word choice.
+- Sentence structure.
+- Capitalisation.
+
+Never change the student's original meaning unnecessarily.
+
+Offer three modes:
+
+1. Correct my sentence.
+2. Explain my mistakes.
+3. Improve my sentence.
+
+---
+
+# 10. FEATURE SEVEN: READING COMPREHENSION STUDIO
+
+Create an AI-powered reading practice environment.
+
+Students should be able to:
+
+- Read short passages.
+- Read stories.
+- Read informative articles.
+- Read academic passages.
+- Read advanced vocabulary passages.
+- Upload or paste text where supported.
+
+After reading, generate questions.
+
+Question categories:
+
+1. Main idea.
+2. Supporting details.
+3. Vocabulary in context.
+4. Inference.
+5. Author's purpose.
+6. Tone and mood.
+7. Logical reasoning.
+8. Conclusion.
+9. Critical thinking.
+
+For every question:
+
+- Provide multiple-choice options where suitable.
+- Allow the student to answer.
+- Check the answer.
+- Explain the correct answer.
+- Explain why other answers are incorrect.
+- Provide Tamil explanations when needed.
+
+Do not reveal answers before the student attempts the question unless they request an explanation.
+
+Add reading levels:
+
+- Beginner.
+- Elementary.
+- Intermediate.
+- Upper-intermediate.
+- Advanced.
+
+Track reading comprehension progress.
+
+---
+
+# 11. FEATURE EIGHT: AI PARAGRAPH DECODER
+
+This feature helps students understand difficult English text.
+
+Input:
+
+A student pastes a paragraph.
+
+The AI should break it down sentence by sentence.
+
+For each sentence show:
+
+1. Original sentence.
+2. Simple English meaning.
+3. Tamil meaning.
+4. Difficult vocabulary.
+5. Grammar structure.
+6. Sentence pattern.
+7. Main idea.
+8. Important connectors.
+9. Contextual interpretation.
+
+Also provide:
+
+- Paragraph summary.
+- Central theme.
+- Key arguments.
+- Important facts.
+- Author's intention.
+- Inference.
+- Difficult expressions.
+
+Keep the original meaning intact.
+
+Do not simplify the text so aggressively that important details disappear.
+
+---
+
+# 12. FEATURE NINE: SENTENCE BUILDER
+
+Build an interactive sentence formation tool.
+
+Students can select:
+
+- Subject.
+- Verb.
+- Object.
+- Adjective.
+- Adverb.
+- Time expression.
+- Place expression.
+
+The AI should help arrange these components into grammatically correct sentences.
+
+Example:
+
+Subject: The teacher
+Verb: explains
+Object: the lesson
+
+Result:
+
+"The teacher explains the lesson."
+
+Provide:
+
+- Basic version.
+- Expanded version.
+- Advanced version.
+- Tamil translation.
+- Grammar analysis.
+
+Allow free-text sentence building as well.
+
+Teach why word order matters.
+
+---
+
+# 13. FEATURE TEN: CREATIVE WRITING STUDIO
+
+Help students become better writers.
+
+Include:
+
+- Story writing.
+- Paragraph writing.
+- Essay writing.
+- Letter writing.
+- Descriptive writing.
+- Dialogue writing.
+- Creative prompts.
+- Imaginative storytelling.
+- Vocabulary enhancement.
+- Sentence expansion.
+
+Do not always write the entire answer for the student.
+
+Offer learning modes:
+
+- Give me ideas.
+- Give me an outline.
+- Improve my draft.
+- Explain my mistakes.
+- Suggest better vocabulary.
+- Help me write the next sentence.
+
+Preserve the student's original voice and ideas.
+
+---
+
+# 14. FEATURE ELEVEN: ADVANCED VOCABULARY TRAINER
+
+Create an intelligent vocabulary practice system.
+
+Include:
+
+- Word of the day.
+- Advanced vocabulary lists.
+- Academic vocabulary.
+- Daily-use English.
+- Formal English.
+- Informal English.
+- Commonly confused words.
+- Idioms.
+- Phrasal verbs.
+- Collocations.
+- Prefixes and suffixes.
+- Root words.
+
+Example:
+
+Word: Meticulous.
+
+English meaning:
+Showing great attention to detail.
+
+Tamil meaning:
+மிகுந்த கவனத்துடனும் நுணுக்கமாகவும் செயல்படுதல்.
+
+Provide:
+
+- Pronunciation.
+- Word type.
+- Synonyms.
+- Antonyms where applicable.
+- Word family.
+- Three examples.
+- Related visual.
+- Practice question.
+
+---
+
+# 15. FEATURE TWELVE: PERSONALIZED AI LEARNING
+
+Create a student-friendly learning assistant.
+
+The system should adapt based on the student's demonstrated performance.
+
+If a student struggles with:
+
+- Tenses, recommend tense practice.
+- Vocabulary, recommend word exercises.
+- Reading, recommend comprehension passages.
+- Sentence formation, recommend SVO lessons.
+- Spelling, recommend spelling practice.
+
+Create a learning profile with:
+
+- Current learning level.
+- Words explored.
+- Grammar topics completed.
+- Reading exercises completed.
+- Quiz scores.
+- Strengths.
+- Topics needing practice.
+- Learning streak.
+
+Do not label students negatively.
+
+Use encouraging feedback.
+
+Never compare students with each other.
+
+---
+
+# 16. FEATURE THIRTEEN: INTERACTIVE QUIZ ENGINE
+
+Build multiple quiz types:
+
+- Vocabulary MCQ.
+- Synonym identification.
+- Antonym identification.
+- Fill in the blanks.
+- Sentence correction.
+- Tense identification.
+- SVO identification.
+- Parts of speech.
+- Reading comprehension.
+- Spelling.
+- Word usage.
+
+Requirements:
+
+- One question at a time by default.
+- Clear answer selection.
+- Immediate feedback.
+- Detailed explanation.
+- Tamil support.
+- Difficulty adjustment.
+- Score tracking.
+- Review incorrect answers.
+
+Do not repeat the same question unnecessarily.
+
+Generate questions from verified learning content.
+
+---
+
+# 17. FEATURE FOURTEEN: PRONUNCIATION AND LISTENING
+
+Where browser and provider support allow:
+
+- Text-to-speech.
+- Word pronunciation.
+- Sentence pronunciation.
+- Slow speech.
+- Normal speech.
+- Listening exercises.
+- Listen and identify the word.
+
+Use browser-supported speech capabilities where appropriate.
+
+Provide a fallback if a browser does not support a feature.
+
+Do not pretend that speech recognition or pronunciation scoring is accurate if the underlying technology does not support it.
+
+---
+
+# 18. FEATURE FIFTEEN: SMART SEARCH AND WORD HISTORY
+
+Create a search system that supports:
+
+- Word search.
+- Phrase search.
+- Sentence search.
+- Paragraph analysis.
+
+Allow students to save vocabulary to a personal wordbook.
+
+Wordbook fields:
+
+- Word.
+- Meaning.
+- Tamil meaning.
+- Synonyms.
+- Antonyms.
+- Example sentences.
+- Date added.
+- Learning status.
+
+Allow students to:
+
+- Review saved words.
+- Mark words as learned.
+- Search saved words.
+- Practise saved words.
+- Remove saved words.
+
+Use persistent storage where configured.
+
+If a database is unavailable, use a safe local fallback and clearly communicate its limitations.
+
+---
+
+# 19. AI RESPONSE QUALITY AND ACCURACY ENGINE
+
+THIS IS A CRITICAL REQUIREMENT.
+
+The AI must prioritize educational accuracy over impressive-sounding responses.
+
+Implement:
+
+1. Structured AI output.
+2. Server-side schema validation.
+3. Response completeness checks.
+4. Grammar checks.
+5. Meaning consistency checks.
+6. Tamil translation validation where possible.
+7. Image relevance filtering.
+8. Retry logic for invalid responses.
+9. Clear fallback messages.
+10. Logging of non-sensitive technical errors.
+
+For vocabulary output, use a predictable structured schema.
+
+Example conceptual structure:
+
+{
+  "word": "hilarious",
+  "pronunciation": "hi-LAIR-ee-us",
+  "partOfSpeech": "adjective",
+  "englishMeaning": "...",
+  "tamilMeaning": "...",
+  "simpleExplanation": "...",
+  "synonyms": [],
+  "antonyms": [],
+  "wordFamily": [],
+  "examples": [],
+  "imageSearchConcepts": []
+}
+
+This is an internal response structure, not text to display to students.
+
+Never fill missing information with fabricated details.
+
+For uncertain or context-dependent meanings, explicitly say so.
+
+Never claim 100% accuracy.
+
+Build a robust validation pipeline that aims to minimize mistakes and clearly communicates uncertainty.
+
+---
+
+# 20. SECURITY AND STUDENT PRIVACY
+
+The application is intended for school students.
+
+Implement privacy-conscious defaults.
+
+- Do not request unnecessary personal details.
+- Do not expose API credentials.
+- Validate uploaded content.
+- Sanitize rendered text.
+- Prevent prompt injection from pasted documents.
+- Apply server-side request limits.
+- Avoid storing sensitive student information.
+- Provide a clear data deletion option where accounts or saved data exist.
+- Do not display other students' private information.
+- Do not allow unsafe external content to execute.
+- Use HTTPS.
+- Configure appropriate security headers.
+- Follow applicable privacy and child-safety requirements.
+
+The AI must remain focused on education.
+
+---
+
+# 21. CLOUDflare DEPLOYMENT REQUIREMENTS
+
+The final application must be deployable to Cloudflare.
+
+Choose a compatible deployment architecture and document it.
+
+Possible architecture:
+
+Frontend:
+React + Vite deployed on Cloudflare Pages.
+
+Backend:
+Cloudflare Worker API.
+
+AI:
+Gemini API accessed through the Worker.
+
+Database:
+Cloudflare D1, if persistence is needed.
+
+Image provider:
+A server-side integration with an approved image API, if configured.
+
+Create:
+
+- Correct package.json.
+- Correct TypeScript configuration.
+- Correct Vite configuration.
+- Correct Wrangler configuration.
+- Correct Worker entry point.
+- Correct API routes.
+- Correct environment variable definitions.
+- Correct build scripts.
+- Correct deployment scripts.
+- Clear README instructions.
+
+Keep secrets out of source control.
+
+Use Cloudflare secrets for private API keys.
+
+Document required secrets, such as:
+
+GEMINI_API_KEY
+
+If an image API is selected, document its required secret separately.
+
+Never assume a secret exists merely because it is named in the code.
+
+Check configuration and report missing values clearly.
+
+---
+
+# 22. ERROR HANDLING
+
+The application must not crash when:
+
+- Gemini is unavailable.
+- API credentials are missing.
+- An image provider is unavailable.
+- The student enters an empty input.
+- The student enters an unknown word.
+- The network connection fails.
+- A response is malformed.
+- A request times out.
+- The student pastes a very long paragraph.
+- A browser feature is unsupported.
+
+Provide meaningful student-friendly error messages.
+
+Examples:
+
+"Please enter a word to explore."
+
+"We couldn't load the images right now. Your word explanation is still available."
+
+"Your request took too long. Please try again."
+
+"AI service configuration is missing. Please check the server settings."
+
+Never display raw stack traces or secret information to students.
+
+---
+
+# 23. TESTING AND QUALITY ASSURANCE
+
+Do not stop after creating the UI.
+
+Test the actual application.
+
+Run:
+
+- Dependency installation.
+- TypeScript checks.
+- Production build.
+- Lint checks where configured.
+- Unit tests.
+- API tests.
+- Integration tests.
+- Deployment configuration checks.
+
+Test vocabulary examples:
+
+1. Hilarious.
+2. Meticulous.
+3. Benevolent.
+4. Resilient.
+5. Ambiguous.
+6. Courage.
+7. Run.
+8. Light.
+9. Bank.
+10. Beautiful.
+
+The words must test different grammatical categories and ambiguous meanings.
+
+Test grammar:
+
+"She go to school every day."
+
+"He have completed his work."
+
+"They was playing cricket."
+
+Test sentence analysis:
+
+"The student reads a book."
+
+"The children are happy."
+
+"Close the door."
+
+Test reading comprehension using a short sample passage.
+
+Test the image system with:
+
+- Concrete words.
+- Abstract words.
+- Ambiguous words.
+- Words with no suitable image results.
+
+Test mobile and desktop layouts.
+
+Test API failures and missing secrets.
+
+Test the final production build.
+
+Fix all discovered errors before declaring the application ready.
+
+---
+
+# 24. DEVELOPMENT EXECUTION RULES
+
+Work in a disciplined implementation sequence.
+
+PHASE 1:
+Inspect the project, architecture, dependencies and existing code.
+
+PHASE 2:
+Design the application architecture and component structure.
+
+PHASE 3:
+Build the complete responsive UI.
+
+PHASE 4:
+Implement the bilingual vocabulary engine.
+
+PHASE 5:
+Implement relevant image retrieval.
+
+PHASE 6:
+Implement sentence examples and grammar validation.
+
+PHASE 7:
+Implement SVO analysis and Grammar Lab.
+
+PHASE 8:
+Implement reading comprehension and paragraph decoding.
+
+PHASE 9:
+Implement creative writing and vocabulary practice.
+
+PHASE 10:
+Implement student progress and saved vocabulary.
+
+PHASE 11:
+Implement Cloudflare backend and secure AI integration.
+
+PHASE 12:
+Run all tests and fix errors.
+
+PHASE 13:
+Verify production build and Cloudflare deployment configuration.
+
+Do not skip phases.
+
+Do not replace functional features with static placeholder cards.
+
+Do not create buttons that do nothing.
+
+Do not display fake loading animations that never finish.
+
+Do not hardcode example responses as if they were live AI results.
+
+Every interactive element must have a working action or be clearly marked as unavailable.
+
+---
+
+# 25. FINAL ACCEPTANCE CRITERIA
+
+The project is only considered complete when:
+
+- The homepage works.
+- Navigation works.
+- Vocabulary search works.
+- English definitions work.
+- Tamil meanings work.
+- Word types are identified.
+- Synonyms and antonyms are handled accurately.
+- Three example sentences are generated.
+- Grammar validation is implemented.
+- Relevant images can be retrieved.
+- Image failures have fallbacks.
+- SVO analysis works.
+- Grammar lessons work.
+- Reading comprehension works.
+- Paragraph decoding works.
+- Sentence building works.
+- Creative writing works.
+- Vocabulary practice works.
+- Student progress is handled correctly.
+- API keys are protected.
+- Cloudflare configuration is valid.
+- Production build succeeds.
+- Major user flows pass testing.
+- README contains complete setup and deployment instructions.
+
+At completion, provide a concise engineering report:
+
+1. Features implemented.
+2. Features tested.
+3. Build status.
+4. Deployment status.
+5. Required environment variables.
+6. External API dependencies.
+7. Known limitations.
+8. Remaining tasks, if any.
+
+Do not claim that deployment succeeded unless it was actually deployed and verified.
+
+Do not claim that all features work unless they have been tested.
+
+# FINAL INSTRUCTION
+
+Build WORDWISE AI as a real, polished, intelligent, bilingual English-learning product.
+
+The most important experience is:
+
+A student enters an unfamiliar word.
+
+The application teaches that word in simple English and Tamil, explains its grammatical type, provides accurate synonyms and antonyms, displays relevant visual references, generates three grammatically correct example sentences and helps the student understand how to use the word confidently.
+
+Make this experience exceptionally good.
+
+Prioritize educational value, accuracy, usability, accessibility, security and reliability over unnecessary visual effects.
+
+Start by inspecting the existing project. Then implement the application completely, test it and prepare it for Cloudflare deployment.

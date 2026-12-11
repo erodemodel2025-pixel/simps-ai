@@ -1,0 +1,1344 @@
+# SIMPS AI — THE COMPLETE INTELLIGENCE, IMAGE ACCURACY, TAMIL DICTIONARY AND DESIGN REBUILD
+
+## PROJECT STATUS: CRITICAL QUALITY OVERHAUL
+
+You are taking over an existing application called SIMPS AI.
+
+You must inspect and repair the existing application, not build a disconnected demonstration.
+
+The screenshots supplied with this task show serious quality failures.
+
+### CURRENT FAILURES THAT MUST BE FIXED
+
+1. Searching for "Someone who loves books" returns "bibliophile", but the displayed image shows a silverfish-like insect.
+2. The image search system is selecting unrelated images.
+3. Image verification is either missing or ineffective.
+4. The image-generation feature reports that the API has no credits.
+5. Tamil meanings are not consistently natural or accurate.
+6. Example sentences are missing for some words.
+7. The search result is still visually plain.
+8. The tabs and navigation look unnecessarily complicated.
+9. Too much information appears in the main result.
+10. The illustration system is not reliable enough for educational use.
+
+These are not cosmetic problems.
+
+They are product-quality and data-quality failures.
+
+Your goal is to transform SIMPS AI into a trustworthy, visually extraordinary English vocabulary intelligence platform with excellent Tamil support.
+
+**The highest priority is correctness. Visual beauty comes second, but both must be excellent.**
+
+---
+
+# PART A — INSPECT BEFORE CHANGING ANYTHING
+
+## 1. Perform a complete codebase audit
+
+Before modifying the application, inspect:
+
+- Frontend framework.
+- Backend framework.
+- Existing routes.
+- Search implementation.
+- Dictionary integrations.
+- Image search integrations.
+- Image generation integrations.
+- AI model configuration.
+- API request handlers.
+- Environment variables.
+- Database schema.
+- Caching implementation.
+- Existing vocabulary datasets.
+- Tamil translation logic.
+- Example sentence generation.
+- Image verification logic.
+- Existing SVG and PNG assets.
+- Build and deployment configuration.
+
+Identify exactly why the wrong image is being selected.
+
+Do not simply add another image API on top of the broken one.
+
+Trace the complete pipeline:
+
+User input → word identification → meaning resolution → image query → image retrieval → image verification → image display.
+
+Find where the incorrect image enters the system.
+
+Preserve working features and existing useful data.
+
+Do not unnecessarily rewrite the whole application.
+
+## 2. Produce a concise technical audit
+
+Before implementing, identify:
+
+- Root cause of unrelated images.
+- Root cause of missing examples.
+- Root cause of inaccurate Tamil meanings.
+- Root cause of image-generation credit errors.
+- Current dictionary source quality.
+- Existing API integrations that can be reused.
+
+Then fix these problems.
+
+Do not stop after writing an audit. Implement the repairs.
+
+---
+
+# PART B — BUILD A REAL WORD INTELLIGENCE ENGINE
+
+## 3. One input, automatic intelligence
+
+The user should only enter a word, phrase, sentence or description.
+
+There must be no manual research-mode selection.
+
+Examples:
+
+Input: `bibliophile`
+
+Automatically identify:
+- Dictionary lookup.
+- Noun.
+- Pronunciation.
+- Definition.
+- Tamil meaning.
+- Example sentences.
+- Related vocabulary.
+- Appropriate illustration.
+
+Input: `someone who loves books`
+
+Automatically identify:
+- Reverse dictionary search.
+- Best candidate: bibliophile.
+- Related candidates: book lover, bookworm.
+- Differences between candidates.
+
+Input: `happy vs joyful`
+
+Automatically identify:
+- Word comparison.
+- Shared meaning.
+- Differences in usage.
+- Examples.
+
+Input: `மழைக்குப் பிறகு வரும் மண் வாசனை`
+
+Automatically identify:
+- Tamil description.
+- English vocabulary match.
+- Best candidate: petrichor.
+
+Do not make users select a mode.
+
+## 4. Use Datamuse and OneLook intelligently
+
+Investigate and integrate the official Datamuse API:
+
+`https://www.datamuse.com/api/`
+
+Use the documented endpoint:
+
+`https://api.datamuse.com/words`
+
+For reverse dictionary searches, use the `ml` parameter.
+
+Example:
+
+`ml=someone who loves books`
+
+This returns vocabulary candidates based on semantic similarity.
+
+Use:
+- `ml` for meaning-based word discovery.
+- `rel_syn` for synonyms.
+- `rel_ant` for antonyms.
+- `sp` for spelling patterns.
+- `sl` for sound-based matching.
+- `md` for available lexical metadata.
+
+Use `max` to control result volume.
+
+### OneLook integration rules
+
+OneLook's FAQ documents:
+- An XML interface for basic word lookups.
+- A separate JSON API for wildcard and reverse dictionary functionality.
+- Its reverse dictionary's connection to Datamuse.
+
+Investigate the documented JSON interface and permission requirements.
+
+Do not guess undocumented endpoint formats.
+
+Do not scrape OneLook HTML.
+Do not automate its website interface.
+Do not bypass rate limits.
+Do not reproduce restricted dictionary content.
+
+Prefer the official Datamuse API as the stable, documented reverse-dictionary integration.
+
+If OneLook offers a documented and permitted API suitable for the application, evaluate it as an optional additional source.
+
+Never make the whole search system depend on a single provider.
+
+### API migration readiness
+
+Datamuse states that an API key will be required beginning February 1, 2027.
+
+Prepare:
+- Configurable API credentials.
+- Server-side API calls.
+- Request throttling.
+- Error handling.
+- Retry handling.
+- Caching.
+- Provider fallback.
+- Clear integration tests.
+
+Do not hardcode the assumption that the API will remain permanently keyless.
+
+### Result ranking
+
+Datamuse's score is a ranking signal, not a calibrated probability.
+
+Never display it as a percentage of correctness.
+
+Combine candidate ranking with:
+- Semantic similarity.
+- Dictionary definition compatibility.
+- Part of speech.
+- User intent.
+- Context.
+- Word frequency.
+- Human-readable definition matching.
+
+Show the best-supported result first.
+
+If confidence is low, say "Possible match" rather than falsely claiming an exact answer.
+
+---
+
+# PART C — TAMIL MEANING ACCURACY SYSTEM
+
+## 5. Build a dedicated English-to-Tamil dictionary layer
+
+Tamil accuracy is a core SIMPS AI requirement.
+
+Do not simply ask a general-purpose AI to translate every word without verification.
+
+Use a dictionary-backed translation pipeline.
+
+Investigate these resources:
+
+1. University of Madras Tamil Lexicon.
+2. University of Madras English–Tamil Dictionary.
+3. Tamil Virtual Academy dictionary resources.
+4. Pals English–English–Tamil Dictionary.
+5. Other legitimate, reusable bilingual lexical datasets.
+
+Official reference portal:
+
+`https://www.tamilvu.org/en/dictionaries`
+
+Check:
+- Public availability.
+- API availability.
+- Download availability.
+- Terms of reuse.
+- Attribution requirements.
+- Commercial-use permissions.
+
+Do not scrape a website or copy an entire dictionary without permission.
+
+If an official source has no public API, use an authorised access method or a licensed dataset.
+
+### Tamil meaning generation
+
+For every English word, provide:
+
+- Natural Tamil equivalent.
+- Contextual Tamil meaning.
+- Simple Tamil explanation.
+- Appropriate grammatical usage.
+- Alternative meanings when necessary.
+
+Do not provide only transliteration.
+
+Do not generate awkward word-for-word Tamil.
+
+Do not invent a Tamil equivalent when one does not exist.
+
+When a word has multiple meanings, show separate meanings for each context.
+
+### Tamil quality verification
+
+Create a Tamil Verification Agent.
+
+Its responsibilities:
+1. Check the English word's meaning.
+2. Check the intended context.
+3. Compare the proposed Tamil meaning against available bilingual references.
+4. Check grammatical naturalness.
+5. Detect literal or awkward translations.
+6. Produce a simple Tamil explanation.
+7. Flag uncertain translations for review.
+
+Use a Tamil-capable language model for grammatical and contextual checking.
+
+The model must not pretend to have consulted a dictionary when it has not.
+
+### Important examples
+
+Bibliophile:
+
+புத்தகங்களை மிகவும் விரும்புபவர்.
+
+Petrichor:
+
+மழைக்குப் பிறகு ஈரமான மண்ணிலிருந்து வீசும் இனிய மணம்.
+
+Meticulous:
+
+மிகவும் கவனமாகவும் நுணுக்கமாகவும் செயல்படுபவர் / செயல்படும் தன்மை.
+
+Serene:
+
+அமைதியான; மன அமைதியைத் தரும்.
+
+Ephemeral:
+
+மிகக் குறுகிய காலம் மட்டுமே நீடிக்கும்.
+
+Treat these as illustrative examples, not a substitute for dictionary verification.
+
+### Tamil output design
+
+Display Tamil in a proper Unicode Tamil font.
+
+Use a font with excellent Tamil glyph coverage.
+
+Avoid:
+- Broken character rendering.
+- Incorrect letter spacing.
+- Overly tiny Tamil text.
+- Romanised Tamil when Tamil script is expected.
+
+The Tamil meaning card should look as carefully designed as the English definition card.
+
+---
+
+# PART D — NEVER MISS EXAMPLE SENTENCES
+
+## 6. Repair the example-generation system
+
+Example sentences are missing for some words.
+
+This must be fixed.
+
+Every valid vocabulary result must have contextual example sentences.
+
+Generate three useful examples for each word whenever possible.
+
+For each example, provide:
+- English sentence.
+- Natural Tamil translation.
+- Highlighted use of the searched word.
+- Short context explanation when useful.
+
+### Generation workflow
+
+1. Identify the word.
+2. Resolve its part of speech.
+3. Resolve the intended meaning.
+4. Generate contextual sentences.
+5. Check grammar.
+6. Verify that the word is used with the intended meaning.
+7. Generate Tamil translations.
+8. Verify translation naturalness.
+9. Return the complete result.
+
+Do not generate sentences using the wrong part of speech.
+
+Example:
+
+Word: Bibliophile
+
+1. "As a bibliophile, she spends her weekends exploring bookstores."
+2. "The bibliophile carefully arranged his growing collection of novels."
+3. "Being a bibliophile, Arun always carries a book while travelling."
+
+Provide natural Tamil translations for all three.
+
+### Mandatory fallback
+
+If AI generation fails:
+- Use a pre-existing verified example dataset.
+- Or generate a simple rule-based example using the correct definition and grammatical form.
+- Mark the example as unavailable only if a valid sentence genuinely cannot be produced.
+
+Never silently return an empty example section.
+
+Do not fabricate literary quotations or attribute invented sentences to authors.
+
+### Example quality tests
+
+Test:
+- Nouns.
+- Verbs.
+- Adjectives.
+- Adverbs.
+- Idioms.
+- Phrasal verbs.
+- Rare words.
+- Words with multiple meanings.
+
+Every category must be covered.
+
+---
+
+# PART E — THE IMAGE ACCURACY CRISIS
+
+## 7. DELETE THE CURRENT UNRELIABLE IMAGE MATCHING LOGIC
+
+This is the most important visual-system repair.
+
+The current system has selected an insect photograph for "bibliophile".
+
+This is unacceptable.
+
+Do not display images based only on:
+- Search-result order.
+- A matching filename.
+- A similar keyword.
+- An image title.
+- A loose semantic relationship.
+- A provider's ranking.
+- An alt-text string alone.
+
+An image being returned by an API does not mean it is suitable.
+
+### New rule
+
+**No image may be displayed as the main educational illustration until it passes visual relevance verification.**
+
+## 8. Create a dedicated Visual Research Agent
+
+This agent receives:
+
+- Original user query.
+- Identified vocabulary word.
+- Verified definition.
+- Intended meaning.
+- Part of speech.
+- Context.
+- Image category.
+
+It generates a precise visual concept.
+
+Example:
+
+Word: Bibliophile
+
+Definition: A person who loves books.
+
+Required image:
+A person enthusiastically reading or surrounded by books.
+
+Forbidden image:
+Insects, silverfish, random household objects, unrelated book covers, unrelated people or unrelated photographs.
+
+Example:
+
+Word: Petrichor
+
+Required image:
+Rain falling on dry soil, wet leaves or a landscape after rainfall.
+
+Forbidden image:
+Random waterfalls, ocean waves or unrelated rainy-city images.
+
+Example:
+
+Word: Meticulous
+
+Required image:
+A person carefully examining or organising details.
+
+Forbidden image:
+Random magnifying-glass photography with no meaningful connection to the concept.
+
+## 9. Create a separate Visual Verification Agent
+
+This agent must operate independently from the image retrieval agent.
+
+It must actually inspect the image.
+
+Use a vision-capable model to analyse the image content.
+
+Inputs:
+- Image itself.
+- Target vocabulary word.
+- Verified definition.
+- Intended visual concept.
+
+The agent must answer:
+
+1. What is visibly present?
+2. What activity or object does the image show?
+3. Does it represent the target meaning?
+4. Is the match direct or merely loosely related?
+5. Is the image misleading?
+6. Is the image suitable for a student vocabulary product?
+
+### Strict image decisions
+
+<APPROVE>
+The image clearly represents the word's meaning.
+
+<REJECT>
+The image is unrelated, confusing, misleading or unsuitable.
+
+<REVIEW>
+The image may be relevant but is not sufficiently clear.
+
+Only APPROVE images for the primary educational illustration.
+
+REVIEW images must not be shown as confirmed matches.
+
+REJECT images must never appear.
+
+Do not let the image retrieval agent approve its own output.
+
+The verification agent must be a separate stage.
+
+### Important technical requirement
+
+Do not use a keyword-only verification system.
+
+A file named `bibliophile.jpg` can still contain an insect.
+
+The actual image pixels must be inspected.
+
+If the verification model is unavailable, do not bypass verification.
+
+Use a known original SVG illustration or a safe neutral placeholder.
+
+## 10. Image relevance scoring
+
+Create a structured image-verification result.
+
+Possible fields:
+
+- target_word
+- intended_meaning
+- visual_description
+- detected_objects
+- semantic_match
+- directness_of_match
+- misleading_content
+- decision
+- rejection_reason
+
+Do not present fabricated numerical confidence to the user.
+
+Use internal thresholds based on actual model outputs and test results.
+
+Do not treat a similarity score as proof of correctness.
+
+### Rejection examples
+
+| Target | Image | Decision |
+|---|---|---|
+| Bibliophile | Person reading books | APPROVE |
+| Bibliophile | Silverfish insect | REJECT |
+| Petrichor | Wet soil after rain | APPROVE |
+| Petrichor | Ocean sunset | REJECT |
+| Meticulous | Person carefully inspecting details | APPROVE |
+| Ephemeral | Temporary natural phenomenon | APPROVE |
+| Serene | Peaceful landscape | APPROVE |
+
+These tests must be implemented in the image QA suite.
+
+---
+
+# PART F — A BETTER IMAGE SYSTEM
+
+## 11. Create an intelligent visual-source hierarchy
+
+Do not rely on random image-search results.
+
+Use this order:
+
+1. Original SIMPS AI vector illustrations.
+2. Previously verified cached educational illustrations.
+3. Properly licensed and visually verified image-provider results.
+4. Nano Banana-generated illustrations.
+5. A safe category-specific original illustration.
+
+Do not show an unverified result just to avoid an empty image area.
+
+### Image retrieval
+
+Investigate supported sources such as:
+- Wikimedia Commons.
+- Unsplash.
+- Pixabay.
+- Other legitimate image providers.
+
+For each retrieved image, inspect:
+- Actual image pixels.
+- Title.
+- Description.
+- Alt text.
+- Category.
+- License.
+- Creator attribution.
+- Original page.
+- Image resolution.
+
+Use image metadata as supporting information, never as the only verification method.
+
+### Semantic query construction
+
+Do not search for the word alone.
+
+Build a visual search query using the definition.
+
+For example:
+
+Bibliophile → person reading books, surrounded by books, book enthusiast.
+
+Petrichor → rain on dry soil, wet earth after rainfall.
+
+Meticulous → careful detailed inspection, organised precision.
+
+Ephemeral → short-lived natural beauty, temporary phenomenon.
+
+The visual query must represent the intended definition.
+
+### More photos
+
+If multiple images are displayed:
+- Verify each one independently.
+- Do not reuse one image under multiple thumbnails.
+- Do not show unrelated image thumbnails.
+- Keep the main image the strongest match.
+- Limit the initial gallery to a small number of high-quality images.
+
+If only one reliable image exists, show one image.
+
+Quality matters more than quantity.
+
+---
+
+# PART G — FIX NANO BANANA IMAGE GENERATION
+
+## 12. Investigate the API-credit error
+
+The current image-generation button says that the API has no credits.
+
+Do not hide the error or fake successful generation.
+
+Inspect:
+- API key.
+- Google Cloud project.
+- Gemini API access.
+- Model availability.
+- API endpoint.
+- Billing configuration.
+- Quota.
+- Region.
+- Rate limits.
+- HTTP status.
+- Error response.
+- Backend environment variables.
+
+Identify the actual cause.
+
+### Very important distinction
+
+Google Flow credits and Gemini Developer API quota are separate systems.
+
+The Flow website provides a user-facing creative product with its own credit allowance.
+
+Those credits cannot automatically be consumed by an external SIMPS AI application.
+
+Do not attempt to:
+- Extract Flow session credentials.
+- Reuse browser cookies.
+- Reverse-engineer private Flow endpoints.
+- Bypass Google account restrictions.
+- Pretend that Flow credits are Gemini API credits.
+
+Use official supported APIs.
+
+### Current model configuration
+
+Inspect the current official Gemini image-generation documentation and use the exact supported model ID available to the project's API key.
+
+Do not blindly hardcode an old Nano Banana model.
+
+Make model selection configurable.
+
+Use a configuration such as:
+
+`GEMINI_IMAGE_MODEL`
+
+Use a server-side API key:
+
+`GEMINI_API_KEY`
+
+Do not expose either in the frontend.
+
+### Model fallback
+
+If the preferred image model is unavailable:
+1. Check whether another supported image model is available.
+2. Use a permitted alternative.
+3. Fall back to original SVG illustrations.
+4. Clearly report an integration issue to the developer.
+
+Do not show fake image-generation success.
+
+### Image generation must be asynchronous
+
+Do not delay the definition while waiting for an image.
+
+Display:
+- Correct word.
+- English meaning.
+- Tamil meaning.
+- Examples.
+
+Then load the illustration separately.
+
+### Image prompt quality
+
+Create word-specific prompts.
+
+Do not send the model only the raw word.
+
+For example:
+
+"Create an educational illustration representing a bibliophile: a cheerful book enthusiast sitting in a cosy library, surrounded by colourful books, visibly reading and enjoying literature. Original SIMPS AI visual style, clear central subject, expressive character, polished educational artwork, no written text."
+
+For abstract concepts, use clear visual metaphors.
+
+Maintain consistent art direction.
+
+Cache successful images.
+
+Do not generate a new image every time a student searches the same word.
+
+---
+
+# PART H — ORIGINAL VECTOR ART SYSTEM
+
+## 13. Create a complete SIMPS AI illustration library
+
+I want original SVG and PNG artwork used throughout the website.
+
+The current interface is visually empty.
+
+Make the entire platform feel like a colourful illustrated learning universe.
+
+Create a reusable illustration collection for:
+
+### Language
+- Books.
+- Letters.
+- Alphabets.
+- Dictionaries.
+- Writing.
+- Reading.
+- Speech.
+- Pronunciation.
+- Word roots.
+
+### Nature
+- Rain.
+- Soil.
+- Trees.
+- Flowers.
+- Animals.
+- Mountains.
+- Weather.
+- Oceans.
+- Seasons.
+
+### Human behaviour
+- Thinking.
+- Reading.
+- Observing.
+- Learning.
+- Exploring.
+- Creating.
+- Communicating.
+- Helping.
+
+### Emotions
+- Happiness.
+- Curiosity.
+- Fear.
+- Calmness.
+- Courage.
+- Confusion.
+- Excitement.
+- Sadness.
+
+### Science
+- Space.
+- Physics.
+- Chemistry.
+- Biology.
+- Microscopes.
+- Astronomy.
+- Scientific experiments.
+
+### Linguistics
+- Synonyms.
+- Antonyms.
+- Pronunciation.
+- Grammar.
+- Etymology.
+- Word families.
+- Idioms.
+
+### Visual style
+
+Create a coherent original illustration family:
+- Bright colours.
+- Friendly cartoon characters.
+- Clean SVG shapes.
+- Rounded organic forms.
+- Playful expressions.
+- Consistent proportions.
+- Soft shadows.
+- Carefully controlled gradients.
+- High-quality vector composition.
+
+Use original artwork or assets with verified reuse permissions.
+
+Do not simply scatter random icons everywhere.
+
+Every illustration should contribute to understanding or visual identity.
+
+## 14. Create recurring SIMPS AI mascots
+
+Create original educational characters.
+
+Ideas:
+- A curious owl.
+- A friendly book character.
+- A little alphabet explorer.
+- A thought-cloud character.
+- A vocabulary discovery mascot.
+
+Each character should have a recognisable personality.
+
+Use them in:
+- Homepage.
+- Empty search states.
+- Search loading.
+- Word categories.
+- Educational illustrations.
+- Error states.
+- About section.
+- Learning tips.
+
+Do not let mascots obscure definitions.
+
+Do not use excessive animations.
+
+---
+
+# PART I — REBUILD THE WORD RESULT CARD
+
+## 15. Create a premium word presentation
+
+The word result should look like an educational editorial feature, not a database panel.
+
+### Main answer
+
+Display:
+
+- Best-match label.
+- Main word.
+- Pronunciation.
+- Audio control.
+- Part of speech.
+- Difficulty level where supported.
+- English meaning.
+- Tamil meaning.
+- Relevant illustration.
+
+The main word must have strong visual prominence.
+
+### Example structure
+
+BIBLIOPHILE
+
+Noun · /ˈbɪbliəfaɪl/
+
+"A person who loves books and reading."
+
+தமிழ் பொருள்:
+
+புத்தகங்களை மிகவும் விரும்புபவர்.
+
+Example:
+
+"As a bibliophile, she spends her weekends exploring bookstores."
+
+Tamil translation:
+
+புத்தகங்களை விரும்புபவளாக, அவள் தனது வார இறுதி நாட்களைப் புத்தகக் கடைகளை ஆராய்வதில் செலவிடுகிறாள்.
+
+Image:
+
+A verified illustration of a person reading or enjoying books.
+
+### Design
+
+- Beautiful editorial typography.
+- Attractive colour system.
+- Soft dimensional depth.
+- Distinctive illustration placement.
+- Compact metadata.
+- Strong hierarchy.
+- Readable Tamil.
+- Mobile-first responsiveness.
+
+Do not place a random photograph in a large box just to fill space.
+
+---
+
+# PART J — "MORE TO KNOW" MUST BE SEPARATE
+
+## 16. Create a dedicated educational information section
+
+Do not overload the main definition.
+
+Use a separate expandable section titled:
+
+"More to know about this word"
+
+Possible contents:
+- Word origin.
+- Etymology.
+- Interesting facts.
+- Root words.
+- Prefixes.
+- Suffixes.
+- Word family.
+- Historical usage.
+- Common mistakes.
+- Idioms.
+- Related concepts.
+
+Only show information that is useful and adequately supported.
+
+Do not generate fictional history.
+
+Do not claim that a word was coined by a particular person unless the claim is verified.
+
+Do not show word-length trivia for every word.
+
+Keep the main answer clean.
+
+---
+
+# PART K — REBUILD THE NAVIGATION AND TABS
+
+## 17. Make the whole interface simple
+
+The current navigation and tool interface is unnecessarily complicated.
+
+Use a small number of understandable destinations.
+
+Suggested navigation:
+
+- Discover
+- Word Explorer
+- Reverse Dictionary
+- Word Lab
+- About
+
+The Word Explorer itself must have one universal input.
+
+Do not expose 20 research modes.
+
+Do not bring back the old toolbar.
+
+Do not add complicated filter rows.
+
+### Tab design
+
+Use simple, elegant navigation:
+- Compact.
+- Colourful.
+- Distinctive.
+- Responsive.
+- Clear active states.
+- Custom interaction design.
+
+Avoid template-looking buttons.
+
+Avoid excessive outlines and pills.
+
+Do not create nested navigation for simple features.
+
+---
+
+# PART L — VISUAL DESIGN REBUILD
+
+## 18. Upgrade the entire website
+
+The interface should feel like a premium educational product.
+
+It should not look like:
+- A traditional dictionary.
+- A technical research dashboard.
+- A generic AI SaaS template.
+- A plain collection of cards.
+
+Use:
+- Beautiful editorial layouts.
+- Original vector illustrations.
+- Colourful section backgrounds.
+- Expressive word typography.
+- Custom visual transitions.
+- Asymmetrical composition.
+- Carefully designed image areas.
+- Attractive empty states.
+- Consistent illustration identity.
+
+### Colour palette
+
+Use a vibrant palette:
+- Lavender.
+- Coral.
+- Turquoise.
+- Sunshine yellow.
+- Mint.
+- Peach.
+- Deep violet.
+- Warm cream.
+
+Do not make the whole website a purple gradient.
+
+Each vocabulary category may have its own visual identity.
+
+### Footer
+
+Keep the footer extremely small.
+
+Only essential links and a compact brand identity.
+
+No oversized creator card.
+No huge footer columns.
+No unnecessary descriptions.
+
+### Mobile
+
+Make the mobile experience feel intentionally designed.
+
+Do not merely shrink desktop components.
+
+Test:
+- Search.
+- Tamil text.
+- Main illustration.
+- Example sentences.
+- Related words.
+- Expandable sections.
+- Navigation.
+- Image gallery.
+
+No horizontal overflow.
+
+---
+
+# PART M — CREATE A COMPLETE AGENT ARCHITECTURE
+
+## 19. Implement the following independent agents
+
+These should be separate logical services with clear responsibilities.
+
+### Agent 1 — Query Understanding Agent
+
+Understands the student's input.
+
+Returns:
+- Query type.
+- Language.
+- Intent.
+- Target concept.
+- Context.
+- Ambiguity.
+
+### Agent 2 — Word Discovery Agent
+
+Finds possible vocabulary matches using Datamuse and other permitted sources.
+
+Returns ranked candidates.
+
+### Agent 3 — Dictionary Verification Agent
+
+Checks the definition, spelling, part of speech and word sense.
+
+### Agent 4 — Tamil Translation Agent
+
+Produces natural Tamil meanings using dictionary-backed information and contextual verification.
+
+### Agent 5 — Example Generation Agent
+
+Generates three contextually correct example sentences and Tamil translations.
+
+### Agent 6 — Visual Research Agent
+
+Finds or creates relevant visual candidates.
+
+### Agent 7 — Visual Verification Agent
+
+Inspects the actual images and approves or rejects them.
+
+### Agent 8 — Educational Presentation Agent
+
+Structures the final answer into clear student-friendly sections.
+
+### Agent 9 — Quality Assurance Agent
+
+Checks the complete output before it reaches the frontend.
+
+Do not make these agents all return uncontrolled paragraphs.
+
+Use structured JSON schemas.
+
+Each agent must have defined input and output contracts.
+
+The agents should cooperate through an orchestrator.
+
+Do not make unnecessary AI calls when a trusted dictionary result or cached result already exists.
+
+---
+
+# PART N — QUALITY ASSURANCE AND TESTING
+
+## 20. Build a permanent vocabulary QA test suite
+
+Test at least these words and descriptions:
+
+| Input | Correct expected result |
+|---|---|
+| Someone who loves books | Bibliophile |
+| Someone who speaks many languages | Polyglot |
+| Pleasant smell after rain | Petrichor |
+| Fear of heights | Acrophobia |
+| Something that lasts briefly | Ephemeral |
+| Calm and peaceful | Serene |
+| Very careful about details | Meticulous |
+| Someone who studies stars | Astronomer |
+| Love of wisdom | Philosophy |
+| One who studies insects | Entomologist |
+| Extremely happy | Elated |
+| Someone who collects books | Book collector / bibliophile depending on context |
+
+For every test, verify:
+
+- Correct word.
+- Correct meaning.
+- Correct part of speech.
+- Natural Tamil meaning.
+- Three example sentences.
+- Tamil translations.
+- Correct visual concept.
+- Image verification.
+- Related vocabulary.
+- No irrelevant images.
+
+### Specific image regression test
+
+Input: `Someone who loves books`
+
+Expected:
+- Best word: Bibliophile.
+- Image: Person reading books or a book enthusiast.
+- Rejected image: Silverfish insect.
+
+This exact failure must never return.
+
+### Tamil regression tests
+
+Test:
+- Common vocabulary.
+- Academic vocabulary.
+- Rare vocabulary.
+- Abstract concepts.
+- Words with multiple meanings.
+- Verbs.
+- Adjectives.
+- Nouns.
+- Idioms.
+
+Do not treat one successful Tamil translation as proof that the entire dictionary is accurate.
+
+### Example regression tests
+
+No valid result should silently omit its example section.
+
+If one example cannot be generated, the QA system must report it.
+
+### Image regression tests
+
+The image verifier must be tested using:
+- Correct image.
+- Unrelated image.
+- Ambiguous image.
+- Misleading filename.
+- Misleading alt text.
+- Similar but incorrect concept.
+- Low-resolution image.
+- Corrupted image.
+
+The verifier must inspect the actual visual content.
+
+---
+
+# PART O — PERFORMANCE, SECURITY AND RELIABILITY
+
+## 21. Technical quality requirements
+
+Implement:
+- Server-side API keys.
+- Input validation.
+- Request timeouts.
+- Retry limits.
+- Rate limiting.
+- Cache control.
+- Error logging.
+- Structured responses.
+- Safe image rendering.
+- Image URL validation.
+- Content security.
+- Graceful fallbacks.
+
+Do not expose API credentials in frontend JavaScript.
+
+Do not store large image files unnecessarily.
+
+Use optimised formats such as WebP and SVG where appropriate.
+
+Cache verified images using a key that includes:
+- Word.
+- Word sense.
+- Visual concept.
+- Image version.
+
+Do not accidentally reuse a picture for a different meaning of the same word.
+
+---
+
+# PART P — IMPLEMENTATION ORDER
+
+## 22. Work in visible development stages
+
+Do not make every change at once without testing.
+
+### Stage 1 — Root cause audit
+Inspect existing integrations and identify the failures.
+
+### Stage 2 — Search intelligence
+Implement automatic intent detection and Datamuse integration.
+
+### Stage 3 — Dictionary and Tamil
+Improve dictionary-backed English meanings and Tamil accuracy.
+
+### Stage 4 — Example sentence reliability
+Ensure every valid word result contains useful examples.
+
+### Stage 5 — Image pipeline
+Replace unreliable image matching with semantic retrieval and actual image verification.
+
+### Stage 6 — Nano Banana integration
+Diagnose API errors and implement the supported model integration and fallback system.
+
+### Stage 7 — Illustration library
+Create the original SIMPS AI vector-art system.
+
+### Stage 8 — Interface redesign
+Rebuild the result card, navigation, tabs and other visual elements.
+
+### Stage 9 — Full QA
+Run all regression tests.
+
+### Stage 10 — Production deployment
+Verify the actual deployed application.
+
+Keep the preview running during development.
+
+Show me working changes as each stage is completed.
+
+Do not claim that a feature is complete merely because its UI exists.
+
+---
+
+# FINAL ACCEPTANCE CRITERIA
+
+SIMPS AI is not complete until:
+
+1. The bibliophile insect image problem is fixed.
+2. The visual verification agent genuinely inspects image content.
+3. Unrelated images are rejected.
+4. The dictionary result appears even if image generation fails.
+5. Nano Banana errors are diagnosed rather than hidden.
+6. Google Flow credits are not falsely treated as API credits.
+7. Datamuse reverse-dictionary search works.
+8. OneLook integration is based on documented and permitted interfaces.
+9. Tamil meanings are contextual and dictionary-backed wherever possible.
+10. Three useful example sentences are provided for valid word results.
+11. Tamil example translations are available.
+12. More to Know is separate from the main definition.
+13. No API-provider descriptions clutter the student interface.
+14. No manual research modes return.
+15. The website uses a consistent original vector illustration identity.
+16. The entire site is responsive.
+17. The main result is attractive and readable.
+18. No fabricated accuracy scores are shown.
+19. No misleading information is presented as verified.
+20. All core features are actually tested.
+
+# THE PRODUCT VISION
+
+A student enters:
+
+"Someone who loves books"
+
+SIMPS AI understands the meaning.
+
+It finds:
+
+BIBLIOPHILE
+
+It verifies the definition.
+
+It produces a natural Tamil meaning.
+
+It generates three useful example sentences.
+
+It finds or generates a beautiful image of a person enjoying books.
+
+A separate visual verification agent checks that the image actually shows a book enthusiast.
+
+If it shows an insect, it is rejected.
+
+The student sees one beautiful, correct, complete answer.
+
+That is the standard.
+
+**SIMPS AI — Intelligent words. Accurate meanings. Visual understanding.**
+
+Created & Developed by SHARAN V.

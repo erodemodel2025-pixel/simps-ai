@@ -1,0 +1,16 @@
+{
+  "name": "SIMPS AI — There is a word for that.",
+  "short_name": "SIMPS AI",
+  "description": "AI-powered vocabulary discovery and linguistic intelligence platform. Created & Developed by SHARAN V.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFDF7",
+  "theme_color": "#6D28D9",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
