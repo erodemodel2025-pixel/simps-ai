@@ -91,8 +91,10 @@ function isAllowedWikimediaCandidate(
   if (!mime || !['image/jpeg', 'image/png', 'image/webp'].includes(mime)) {
     return false;
   }
-  if (width && height && (width < 260 || height < 180)) {
-    return false;
+  if (width && height) {
+    if (width < 300 || height < 200) return false;
+    const ratio = Math.max(width / height, height / width);
+    if (ratio > 2.6) return false;
   }
   const lower = title.toLowerCase();
   const blockedPatterns = [
@@ -108,8 +110,152 @@ function isAllowedWikimediaCandidate(
     'placeholder',
     'silverfish',
     'lepisma',
+    'electronic_resource',
+    'electronic resource',
+    'title_page',
+    'frontispiece',
+    'biodiversity',
+    'bhl',
+    'archive.org',
+    'gutenberg',
+    'gravestone',
+    'plaque',
+    'locator_map',
+    'map_of',
+    'trip_to_the',
+    'voyage_on',
   ];
-  return !blockedPatterns.some((pattern) => lower.includes(pattern));
+  if (blockedPatterns.some((pattern) => lower.includes(pattern))) {
+    return false;
+  }
+  // Reject 18th/19th/early-20th century scanned book illustrations
+  if (/\b(17\d{2}|18\d{2}|19[0-3]\d)\b/.test(lower) && /\(\d{5,}\)/.test(lower)) {
+    return false;
+  }
+  return true;
+}
+
+interface WikipediaSummaryResponse {
+  type?: string;
+  title?: string;
+  description?: string;
+  extract?: string;
+  content_urls?: { desktop?: { page?: string } };
+  thumbnail?: { source?: string; width?: number; height?: number };
+  originalimage?: { source?: string; width?: number; height?: number };
+}
+
+export async function searchWikipediaImages(
+  word: string,
+  partOfSpeech: string,
+  definitionHint: string,
+  concepts: string[],
+  excludeUrls: string[] = []
+): Promise<VisualImageItem[]> {
+  const cleanWord = word.trim();
+  if (!cleanWord || cleanWord.includes(' ')) return [];
+  const seen = new Set(excludeUrls);
+  const results: VisualImageItem[] = [];
+
+  const stopWords = new Set([
+    'that', 'with', 'from', 'this', 'used', 'very', 'something', 'someone', 'person',
+    'having', 'being', 'state', 'quality', 'making', 'form', 'type', 'kind', 'able',
+  ]);
+  const defTokens = `${definitionHint} ${concepts.join(' ')}`
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !stopWords.has(w));
+
+  const trySummary = async (titleQuery: string): Promise<VisualImageItem | null> => {
+    try {
+      const res = await fetch(
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(titleQuery)}`,
+        {
+          headers: {
+            'User-Agent': 'SIMPS-AI/2.0 (Educational English-Tamil Dictionary)',
+            Accept: 'application/json',
+          },
+          signal: AbortSignal.timeout(2200),
+        }
+      );
+      if (!res.ok) return null;
+      const data = (await res.json()) as WikipediaSummaryResponse;
+      if (data.type !== 'standard') return null;
+
+      const metaText = `${data.title || ''} ${data.description || ''} ${data.extract || ''}`.toLowerCase();
+      // Reject entertainment, biographies, municipalities, and disambiguation articles
+      if (
+        /\b(album|song|single|studio album|ep by|film|movie|television|tv series|video game|novel by|band|rapper|singer|actor|actress|footballer|politician|municipality|commune|county|census-designated|uss |hms |disambiguation)\b/i.test(
+          `${data.description || ''} ${data.extract?.slice(0, 220) || ''}`
+        )
+      ) {
+        return null;
+      }
+
+      // Check semantic overlap so mismatched homographs (e.g., "wander" -> "clock deviation") are rejected
+      const overlap = defTokens.filter((t) => metaText.includes(t));
+      const isVerbOrAdjective = /\b(verb|adjective|adverb)\b/i.test(partOfSpeech);
+      if (isVerbOrAdjective && overlap.length === 0) {
+        return null;
+      }
+      if (defTokens.length >= 2 && overlap.length === 0) {
+        return null;
+      }
+
+      let rawImg =
+        data.originalimage?.source &&
+        (data.originalimage.width ?? 0) > 0 &&
+        (data.originalimage.width ?? 0) <= 1600 &&
+        /\.(jpe?g|png|webp)(\?|$)/i.test(data.originalimage.source)
+          ? data.originalimage.source
+          : data.thumbnail?.source || data.originalimage?.source;
+      if (!rawImg) return null;
+      if (/\.svg(\?|$)|\.gif(\?|$)|flag_of|locator|blank|question_book|commons-logo/i.test(rawImg)) {
+        rawImg = data.thumbnail?.source;
+      }
+      if (!rawImg || /\.svg(\?|$)|\.gif(\?|$)/i.test(rawImg)) return null;
+
+      const finalUrl = isSafePublicImageUrl(rawImg) ? rawImg : undefined;
+      if (!finalUrl || seen.has(finalUrl)) return null;
+      seen.add(finalUrl);
+
+      const pageUrl = data.content_urls?.desktop?.page;
+      return {
+        id: `wp-${(data.title || titleQuery).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        title: (data.title || cleanWord).slice(0, 80),
+        imageUrl: finalUrl,
+        sourcePageUrl: isSafePublicImageUrl(pageUrl) ? pageUrl : undefined,
+        attribution: 'Wikipedia Commons Encyclopedic Media',
+        license: 'Creative Commons / Public Domain',
+        provider: 'Wikipedia',
+        concept: data.description || cleanWord,
+        englishCaption: data.description
+          ? `${data.title}: ${data.description}.`
+          : `Encyclopedic visual illustrating "${cleanWord}".`,
+        tamilCaption: `"${cleanWord}" கருத்திற்கான விளக்கப் படம்.`,
+        kind: 'photo',
+        verification: {
+          target_word: cleanWord,
+          intended_meaning: definitionHint,
+          visual_description: data.description || data.title || cleanWord,
+          detected_objects: [cleanWord],
+          semantic_match: true,
+          directness_of_match: 'direct',
+          misleading_content: false,
+          decision: 'REVIEW',
+          verifiedBy: 'metadata-filter',
+        },
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const direct = await trySummary(cleanWord);
+  if (direct) results.push(direct);
+
+  return results;
 }
 
 export async function searchWikimediaImages(
@@ -205,7 +351,14 @@ export async function searchOpenverseImages(
 
   const settled = await Promise.all(
     concepts.slice(0, 2).map(async (concept) => {
-      const cleanQuery = concept.replace(/[^\w\s-]/g, ' ').trim();
+      const cleanQuery = concept
+        .replace(/[^\w\s-]/g, ' ')
+        .replace(/\bscene\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .split(' ')
+        .slice(0, 2)
+        .join(' ');
       if (!cleanQuery) return [];
       try {
         const params = new URLSearchParams({
@@ -525,9 +678,12 @@ export async function retrieveRelevantVisuals(options: {
   const primaryQuery = plan.searchQueries[0] || targetWord;
 
   const runStockAndVerify = async (): Promise<VisualImageItem[]> => {
-    const [wmPhotos, ovPhotos, unPhotos, pxPhotos, pbPhotos] = await Promise.all([
-      searchWikimediaImages(plan.searchQueries, { offset, excludeUrls, limit: 2 }),
-      searchOpenverseImages(plan.searchQueries, { offset, excludeUrls, limit: 2 }),
+    const [wpPhotos, wmPhotos, ovPhotos, unPhotos, pxPhotos, pbPhotos] = await Promise.all([
+      offset === 0
+        ? searchWikipediaImages(targetWord, partOfSpeech, plan.intendedMeaning, plan.searchQueries, excludeUrls)
+        : Promise.resolve([]),
+      searchWikimediaImages(plan.searchQueries, { offset, excludeUrls, limit: 3 }),
+      searchOpenverseImages(plan.searchQueries, { offset, excludeUrls, limit: 3 }),
       searchUnsplashImages(primaryQuery, excludeUrls, 2),
       searchPexelsImages(primaryQuery, excludeUrls, 2),
       searchPixabayImages(primaryQuery, excludeUrls, 2),
@@ -535,11 +691,11 @@ export async function retrieveRelevantVisuals(options: {
 
     const dedup = new Set(excludeUrls);
     const candidates: VisualImageItem[] = [];
-    for (const item of [...unPhotos, ...pxPhotos, ...wmPhotos, ...ovPhotos, ...pbPhotos]) {
+    for (const item of [...wpPhotos, ...unPhotos, ...pxPhotos, ...pbPhotos, ...ovPhotos, ...wmPhotos]) {
       if (!item.imageUrl || dedup.has(item.imageUrl)) continue;
       dedup.add(item.imageUrl);
       candidates.push(item);
-      if (candidates.length >= 2) break;
+      if (candidates.length >= 5) break;
     }
     if (candidates.length === 0) return [];
 
@@ -563,7 +719,7 @@ export async function retrieveRelevantVisuals(options: {
   try {
     approvedPhotos = await Promise.race([
       runStockAndVerify(),
-      new Promise<VisualImageItem[]>((resolve) => setTimeout(() => resolve([]), 4500)),
+      new Promise<VisualImageItem[]>((resolve) => setTimeout(() => resolve([]), 6000)),
     ]);
   } catch {
     approvedPhotos = [];

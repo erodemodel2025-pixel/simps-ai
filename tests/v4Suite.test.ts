@@ -179,12 +179,12 @@ test('Express v4 API routes work cleanly and Permissions-Policy permits self mic
   }
 });
 
-test('UI Audit: 5-link Navbar, all 7 anime mascots present, zero Games or Wordbook leftovers', () => {
+test('UI Audit: 4-link Navbar, all 7 anime mascots present, zero Games, Wordbook, Story Lab, or Learning Assistant leftovers', () => {
   const navbar = fs.readFileSync(path.resolve('src/components/Navbar.tsx'), 'utf8');
-  for (const label of ['Discover', 'Word Explorer', 'Learning Assistant', 'Story Lab', 'Word Lab']) {
+  for (const label of ['Discover', 'Word Explorer', 'Reverse', 'Word Lab']) {
     assert.ok(navbar.includes(label), `Navbar missing label: ${label}`);
   }
-  assert.equal(/Wordbook|Games/i.test(navbar), false);
+  assert.equal(/Wordbook|Games|Learning Assistant|Story Lab/i.test(navbar), false);
 
   const mascots = fs.readFileSync(path.resolve('src/components/AnimeMascotSystem.tsx'), 'utf8');
   for (const id of [

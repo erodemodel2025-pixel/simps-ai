@@ -7,7 +7,6 @@ import {
   Loader2,
   RefreshCw,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -22,14 +21,17 @@ import {
   wordAssistantApi,
 } from '../lib/api';
 import { playSoundCue } from '../lib/soundFeedback';
-import { playAudioOrSpeak } from '../lib/speech';
+import {
+  playAudioOrSpeak,
+  stopSpeaking,
+  type PlayedAudioSource,
+  type SpeechAccent,
+} from '../lib/speech';
 import {
   getClientCachedSearch,
   patchClientCachedEnrichment,
-  patchClientCachedVisuals,
   setClientCachedSearch,
 } from '../lib/wordCache';
-import { scoreVisualRelevance } from '../shared/semanticVisualManifest';
 import type {
   AutocompleteSuggestionItem,
   ExampleSentenceItem,
@@ -42,12 +44,7 @@ import type {
   WordAssistantResponse,
   WordAssistantStyle,
 } from '../shared/types';
-import {
-  AnimeEnvironmentLayer,
-  SimpsEmptyState,
-  SimpsLoadingState,
-} from './AnimeEnvironments';
-import { MascotSprite, MascotTeachingPanel } from './AnimeMascotSystem';
+import { SimpsEmptyState, SimpsLoadingState } from './AnimeEnvironments';
 import { AnimeIllustration } from './dictionary/AnimeIllustration';
 import { ExampleSentence } from './dictionary/ExampleSentence';
 import { ExpandableMeanings } from './dictionary/ExpandableMeanings';
@@ -59,15 +56,13 @@ import { SynonymList } from './dictionary/SynonymList';
 import { TamilMeaning } from './dictionary/TamilMeaning';
 import { WordHeader } from './dictionary/WordHeader';
 import { ImageGalleryModal } from './ImageGalleryModal';
-import { PronunciationCoachPanel } from './PronunciationCoachPanel';
 import { CloudThinkerSVG } from './SimpsMascots';
-import { type ConceptIllustrationTopic, resolveConceptTopic } from './WordIllustrationsLibrary';
+import { resolveConceptTopic } from './WordIllustrationsLibrary';
 
 export interface WordExplorerProps {
   level: StudentLevel;
   initialQuery?: string;
-  recentSearches?: string[];
-  preferredAccent?: 'en-US' | 'en-GB';
+  preferredAccent?: SpeechAccent;
   isSavedForReview?: (word: string) => boolean;
   onSaveForReview?: (card: {
     word: string;
@@ -75,18 +70,21 @@ export interface WordExplorerProps {
     englishMeaning: string;
     tamilMeaning: string;
     ipa: string;
+    exampleSentence?: string;
+    pronunciation?: string;
+    category?: string;
   }) => void;
-  onTeachInStory?: (words: string[]) => void;
+  onOpenPronunciationStudio?: () => void;
   onPracticeRecorded?: (word: string) => void;
   onRecordSearch?: (query: string) => void;
   onWordExplored: (word: string) => void;
 }
 
 const STARTER_SEARCHES = [
-  'Creative',
-  'Metaphor',
-  'Ephemeral',
   'Resilient',
+  'I walked along the river bank',
+  'She runs a busy café',
+  'Ephemeral',
   'Someone who loves books',
   'Happy vs joyful',
 ];
@@ -98,12 +96,10 @@ export function renderHighlightedSentence(sentence: string, targetWord: string):
 export const WordExplorer: React.FC<WordExplorerProps> = ({
   level,
   initialQuery,
-  recentSearches = [],
   preferredAccent = 'en-US',
   isSavedForReview,
   onSaveForReview,
-  onTeachInStory,
-  onPracticeRecorded,
+  onOpenPronunciationStudio,
   onRecordSearch,
   onWordExplored,
 }) => {
@@ -115,26 +111,21 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
 
   const [loading, setLoading] = useState(false);
   const [enriching, setEnriching] = useState(false);
-  const [visualAgentState, setVisualAgentState] = useState<VisualAgentState>('ready');
   const [error, setError] = useState('');
   const [errorCategory, setErrorCategory] = useState<SearchErrorCategory | null>(null);
   const [result, setResult] = useState<SmartSearchResult | null>(null);
 
   const [copiedWord, setCopiedWord] = useState(false);
   const [audioPulse, setAudioPulse] = useState(false);
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [audioError, setAudioError] = useState('');
+  const [audioSource, setAudioSource] = useState<PlayedAudioSource | null>(null);
+  const [audioSourceNote, setAudioSourceNote] = useState('');
+  const [speechAccent, setSpeechAccent] = useState<SpeechAccent>(preferredAccent);
+  const [speechRate, setSpeechRate] = useState<'slow' | 'normal'>('normal');
+  const [speechVoiceURI, setSpeechVoiceURI] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
-  const [pronunciationOpen, setPronunciationOpen] = useState(false);
 
-  // Visual state
-  const [generatedVisual, setGeneratedVisual] = useState<VisualImageItem | null>(null);
-  const [visualLoading, setVisualLoading] = useState(false);
-  const [visualNotice, setVisualNotice] = useState('');
-  const [extraImages, setExtraImages] = useState<VisualImageItem[]>([]);
-  const [moreImagesLoading, setMoreImagesLoading] = useState(false);
-  const [failedImageUrls, setFailedImageUrls] = useState<Set<string>>(new Set());
-  const [modalItem, setModalItem] = useState<VisualImageItem | null>(null);
-
-  // Extended learning examples & quick helper
   const [extraExamples, setExtraExamples] = useState<ExampleSentenceItem[]>([]);
   const [moreExamplesLoading, setMoreExamplesLoading] = useState(false);
   const [examplesNotice, setExamplesNotice] = useState('');
@@ -143,6 +134,17 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
   const [helperResponse, setHelperResponse] = useState<WordAssistantResponse | null>(null);
   const [helperLoading, setHelperLoading] = useState(false);
   const [helperError, setHelperError] = useState('');
+
+  // Visual Plates & Verified Reference Photos
+  const [verifiedPhotos, setVerifiedPhotos] = useState<VisualImageItem[]>([]);
+  const [generatedVisual, setGeneratedVisual] = useState<VisualImageItem | null>(null);
+  const [failedImageUrls, setFailedImageUrls] = useState<Set<string>>(() => new Set());
+  const [visualAgentState, setVisualAgentState] = useState<VisualAgentState>('ready');
+  const [visualLoading, setVisualLoading] = useState(false);
+  const [moreImagesLoading, setMoreImagesLoading] = useState(false);
+  const [visualNotice, setVisualNotice] = useState('');
+  const [inspectedImage, setInspectedImage] = useState<VisualImageItem | null>(null);
+  const [moreImagesOffset, setMoreImagesOffset] = useState(0);
 
   const lastAutoQueryRef = useRef<string>('');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -170,9 +172,8 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
     };
   }, []);
 
-  const triggerStageB = (
+  const runStageBVisuals = (
     data: SmartSearchResult,
-    searchQuery: string,
     controller: AbortController,
     seq: number
   ) => {
@@ -180,112 +181,120 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
     if (!pw) return;
 
     const targetWord = pw.correctSpelling || pw.word;
-    const needsEnrich = Boolean(data.enrichmentPending);
-    const needsVisuals = Boolean(data.visualsPending);
+    const seededVerified = (pw.images || []).filter(
+      (img) => img.imageUrl && img.verification?.verifiedBy !== 'curated-anime'
+    );
+    setVerifiedPhotos(seededVerified);
+    setVisualAgentState('searching');
+    setVisualNotice('');
 
-    if (needsEnrich) {
-      setEnriching(true);
-      void enrichWordApi(targetWord, level, controller.signal)
-        .then((enrichment) => {
-          if (requestSeqRef.current !== seq || controller.signal.aborted) return;
-          patchClientCachedEnrichment(searchQuery, level, enrichment);
-          setResult((prev) => {
-            if (
-              !prev ||
-              !prev.primaryWord ||
-              prev.primaryWord.word.toLowerCase() !== targetWord.toLowerCase()
-            ) {
-              return prev;
-            }
-            return {
-              ...prev,
-              enrichmentPending: false,
-              primaryWord: {
-                ...prev.primaryWord,
-                examples: enrichment.examples?.length
-                  ? enrichment.examples
-                  : prev.primaryWord.examples,
-                etymology: enrichment.etymology || prev.primaryWord.etymology,
-                wordRoots: enrichment.wordRoots || prev.primaryWord.wordRoots,
-                prefixesAndSuffixes:
-                  enrichment.prefixesAndSuffixes || prev.primaryWord.prefixesAndSuffixes,
-                wordFamily: enrichment.wordFamily?.length
-                  ? enrichment.wordFamily
-                  : prev.primaryWord.wordFamily,
-                collocations: enrichment.collocations?.length
-                  ? enrichment.collocations
-                  : prev.primaryWord.collocations,
-                commonMistakes: enrichment.commonMistakes || prev.primaryWord.commonMistakes,
-                usageNotes: enrichment.usageNotes || prev.primaryWord.usageNotes,
-                relatedWords: enrichment.relatedWords?.length
-                  ? enrichment.relatedWords
-                  : prev.primaryWord.relatedWords,
-                moreToKnow:
-                  enrichment.moreToKnow !== undefined
-                    ? enrichment.moreToKnow
-                    : prev.primaryWord.moreToKnow,
-              },
-            };
-          });
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (requestSeqRef.current === seq) setEnriching(false);
-        });
-    }
+    void fetchWordVisualsApi(
+      {
+        word: targetWord,
+        partOfSpeech: pw.partOfSpeech,
+        definition: pw.englishMeaning,
+        tamilMeaning: pw.tamilMeaning,
+        concepts: [
+          ...(pw.imageSearchConcepts || []),
+          ...(pw.synonyms || []).slice(0, 2).map((s) => s.word),
+        ].filter(Boolean),
+        allowAiGeneration: false,
+      },
+      controller.signal
+    )
+      .then((vis) => {
+        if (requestSeqRef.current !== seq || controller.signal.aborted) return;
+        const cleanPhotos = (vis.images || []).filter(
+          (img) => img.imageUrl && img.verification?.verifiedBy !== 'curated-anime'
+        );
+        if (cleanPhotos.length > 0) {
+          setVerifiedPhotos(cleanPhotos);
+        }
+        if (vis.heroImage?.imageUrl) {
+          if (vis.heroImage.isAiGenerated) {
+            setGeneratedVisual(vis.heroImage);
+          } else {
+            setVerifiedPhotos((prev) =>
+              prev.some((p) => p.imageUrl === vis.heroImage?.imageUrl)
+                ? prev
+                : [vis.heroImage!, ...prev]
+            );
+          }
+        }
+        setVisualAgentState(vis.status || 'ready');
+      })
+      .catch(() => {
+        if (requestSeqRef.current === seq && !controller.signal.aborted) {
+          setVisualAgentState('fallback');
+        }
+      });
+  };
 
-    if (needsVisuals) {
-      setVisualAgentState('searching');
-      void fetchWordVisualsApi(
-        {
-          word: targetWord,
-          partOfSpeech: pw.partOfSpeech,
-          definition: pw.englishMeaning,
-          tamilMeaning: pw.tamilMeaning,
-          concepts: pw.visualPlan?.searchQueries || pw.imageSearchConcepts,
-          allowAiGeneration: false,
-        },
-        controller.signal
-      )
-        .then((vis) => {
-          if (requestSeqRef.current !== seq || controller.signal.aborted) return;
-          patchClientCachedVisuals(searchQuery, level, vis);
-          setVisualAgentState(vis.status);
-          setResult((prev) => {
-            if (
-              !prev ||
-              !prev.primaryWord ||
-              prev.primaryWord.word.toLowerCase() !== targetWord.toLowerCase()
-            ) {
-              return prev;
-            }
-            return {
-              ...prev,
-              visualsPending: false,
-              recommendedMascot: vis.recommendedMascot || prev.recommendedMascot,
-              primaryWord: {
-                ...prev.primaryWord,
-                images: vis.images?.length ? vis.images : prev.primaryWord.images,
-              },
-            };
-          });
-        })
-        .catch(() => {
-          if (requestSeqRef.current === seq) setVisualAgentState('fallback');
+  const triggerStageB = (
+    data: SmartSearchResult,
+    searchQuery: string,
+    controller: AbortController,
+    seq: number
+  ) => {
+    const pw = data.primaryWord;
+    if (!pw || !data.enrichmentPending) return;
+
+    const targetWord = pw.correctSpelling || pw.word;
+    setEnriching(true);
+    void enrichWordApi(targetWord, level, controller.signal)
+      .then((enrichment) => {
+        if (requestSeqRef.current !== seq || controller.signal.aborted) return;
+        patchClientCachedEnrichment(searchQuery, level, enrichment);
+        setResult((prev) => {
+          if (
+            !prev ||
+            !prev.primaryWord ||
+            prev.primaryWord.word.toLowerCase() !== targetWord.toLowerCase()
+          ) {
+            return prev;
+          }
+          return {
+            ...prev,
+            enrichmentPending: false,
+            primaryWord: {
+              ...prev.primaryWord,
+              examples: enrichment.examples?.length
+                ? enrichment.examples
+                : prev.primaryWord.examples,
+              etymology: enrichment.etymology || prev.primaryWord.etymology,
+              wordRoots: enrichment.wordRoots || prev.primaryWord.wordRoots,
+              prefixesAndSuffixes:
+                enrichment.prefixesAndSuffixes || prev.primaryWord.prefixesAndSuffixes,
+              wordFamily: enrichment.wordFamily?.length
+                ? enrichment.wordFamily
+                : prev.primaryWord.wordFamily,
+              collocations: enrichment.collocations?.length
+                ? enrichment.collocations
+                : prev.primaryWord.collocations,
+              commonMistakes: enrichment.commonMistakes || prev.primaryWord.commonMistakes,
+              usageNotes: enrichment.usageNotes || prev.primaryWord.usageNotes,
+              relatedWords: enrichment.relatedWords?.length
+                ? enrichment.relatedWords
+                : prev.primaryWord.relatedWords,
+              moreToKnow:
+                enrichment.moreToKnow !== undefined
+                  ? enrichment.moreToKnow
+                  : prev.primaryWord.moreToKnow,
+            },
+          };
         });
-    } else {
-      const hasReal = pw.images.some(
-        (img) => img.kind !== 'conceptual' && img.verification?.decision === 'APPROVE'
-      );
-      setVisualAgentState(hasReal ? 'ready' : 'fallback');
-    }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (requestSeqRef.current === seq) setEnriching(false);
+      });
   };
 
   const runSmartSearch = async (rawInput = query) => {
     const clean = rawInput.trim();
     if (!clean) {
       playSoundCue('error');
-      setError('Enter any word, phrase, or description to discover its meaning.');
+      setError('Enter any word, phrase, or sentence to explore its contextual meaning.');
       setErrorCategory('invalid_word');
       return;
     }
@@ -296,22 +305,29 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
     requestSeqRef.current += 1;
     const seq = requestSeqRef.current;
 
+    stopSpeaking();
     setQuery(clean);
     setShowSuggestions(false);
     setActiveSuggestionIndex(-1);
     setError('');
     setErrorCategory(null);
     setMoreOpen(false);
-    setPronunciationOpen(false);
-    setGeneratedVisual(null);
-    setVisualNotice('');
-    setExtraImages([]);
+    setAudioSource(null);
+    setAudioSourceNote('');
+    setAudioError('');
+    setAudioPulse(false);
     setExtraExamples([]);
     setExamplesNotice('');
     setActiveHelperStyle(null);
     setHelperResponse(null);
     setHelperError('');
     setEnriching(false);
+    setVerifiedPhotos([]);
+    setGeneratedVisual(null);
+    setFailedImageUrls(new Set());
+    setVisualNotice('');
+    setVisualAgentState('ready');
+    setMoreImagesOffset(0);
 
     onRecordSearch?.(clean);
 
@@ -321,12 +337,12 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
       setLoading(false);
       setResult(clientCached);
       onWordExplored(clientCached.primaryWord.correctSpelling || clientCached.primaryWord.word);
+      runStageBVisuals(clientCached, controller, seq);
       triggerStageB(clientCached, clean, controller, seq);
       return;
     }
 
     setLoading(true);
-    setVisualAgentState('searching');
 
     try {
       const data = await smartExploreSearchApi(clean, level, controller.signal);
@@ -339,6 +355,7 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
 
       if (data.primaryWord) {
         onWordExplored(data.primaryWord.correctSpelling || data.primaryWord.word);
+        runStageBVisuals(data, controller, seq);
         triggerStageB(data, clean, controller, seq);
       }
     } catch (err) {
@@ -354,7 +371,7 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
         setError(
           err instanceof Error
             ? err.message
-            : 'We could not connect to the vocabulary service right now. Please try again.'
+            : 'We could not connect to the dictionary service right now. Please try again.'
         );
         setErrorCategory('dictionary_unavailable');
       }
@@ -374,7 +391,7 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
     const clean = query.trim();
     autocompleteAbortRef.current?.abort();
 
-    if (clean.length < 2 || clean.includes(' ')) {
+    if (clean.length < 2) {
       setAutocompleteItems([]);
       setAutocompleteLoading(false);
       setActiveSuggestionIndex(-1);
@@ -398,7 +415,7 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
           setAutocompleteLoading(false);
         }
       }
-    }, 160);
+    }, 150);
 
     return () => {
       window.clearTimeout(timer);
@@ -409,25 +426,7 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
   const primaryWord = result?.primaryWord || null;
   const displayWord = primaryWord?.correctSpelling || primaryWord?.word || '';
 
-  const verifiedPhotos = [
-    ...(generatedVisual ? [generatedVisual] : []),
-    ...(primaryWord?.images || []).filter(
-      (img) =>
-        img.kind !== 'conceptual' &&
-        Boolean(img.imageUrl) &&
-        (!img.verification || img.verification.decision === 'APPROVE')
-    ),
-    ...extraImages.filter(
-      (img) =>
-        img.kind !== 'conceptual' &&
-        Boolean(img.imageUrl) &&
-        (!img.verification || img.verification.decision === 'APPROVE')
-    ),
-  ].sort(
-    (a, b) =>
-      scoreVisualRelevance(b, { word: displayWord, englishMeaning: primaryWord?.englishMeaning }) -
-      scoreVisualRelevance(a, { word: displayWord, englishMeaning: primaryWord?.englishMeaning })
-  );
+  const activeSuggestionList: string[] = autocompleteItems.map((i) => i.word);
 
   const handleCopyWord = async () => {
     if (!displayWord) return;
@@ -441,72 +440,62 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
     }
   };
 
-  const handleSpeakWord = () => {
+  const handleSpeakWord = (overrideRate?: 'slow' | 'normal', overrideAccent?: SpeechAccent) => {
     if (!displayWord) return;
+    setAudioError('');
     setAudioPulse(true);
-    playAudioOrSpeak(displayWord, primaryWord?.audioUrl, { accent: preferredAccent });
-    window.setTimeout(() => setAudioPulse(false), 1100);
+    void playAudioOrSpeak(displayWord, primaryWord?.audioUrl, {
+      audioUrls: primaryWord?.audioUrls,
+      accent: overrideAccent || speechAccent,
+      rate: overrideRate || speechRate,
+      voiceURI: speechVoiceURI || undefined,
+      onLoadingChange: setAudioLoading,
+      onSourceResolved: (source, detail) => {
+        setAudioSource(source);
+        setAudioSourceNote(detail || '');
+      },
+      onEnd: () => {
+        setAudioPulse(false);
+        setAudioLoading(false);
+      },
+      onError: (msg) => {
+        setAudioError(msg);
+        setAudioPulse(false);
+        setAudioLoading(false);
+      },
+    });
   };
 
-  const handleGenerateVisual = async (
-    regenerate = false,
-    style: VisualGenerationStyle = 'educational'
-  ) => {
-    if (!primaryWord) return;
-    setVisualLoading(true);
-    setVisualAgentState('creating');
-    setVisualNotice('');
-    try {
-      const { image } = await generateConceptImageApi({
-        word: displayWord,
-        partOfSpeech: primaryWord.partOfSpeech,
-        definition: primaryWord.englishMeaning,
-        abstractMeaning: primaryWord.usageContext,
-        visualDescription: primaryWord.visualPlan?.visualConcept,
-        style,
-        regenerate,
-      });
-      setGeneratedVisual(image);
-      setVisualAgentState('ready');
-    } catch {
-      setVisualAgentState('ready');
-      setVisualNotice('Showing our curated semantic concept scene for this word.');
-    } finally {
-      setVisualLoading(false);
-    }
-  };
-
-  const handleLoadMorePhotos = async () => {
-    if (!primaryWord) return;
-    setMoreImagesLoading(true);
-    setVisualNotice('');
-    try {
-      const existingUrls = verifiedPhotos.map((i) => i.imageUrl).filter(Boolean) as string[];
-      const { images } = await moreImagesApi(
-        displayWord,
-        primaryWord.visualPlan?.searchQueries || primaryWord.imageSearchConcepts || [displayWord],
-        existingUrls,
-        existingUrls.length,
-        Boolean(primaryWord.isAbstractConcept),
-        primaryWord.englishMeaning
-      );
-      const approvedPhotos = images.filter(
-        (img) =>
-          img.kind !== 'conceptual' &&
-          Boolean(img.imageUrl) &&
-          (!img.verification || img.verification.decision === 'APPROVE')
-      );
-      if (approvedPhotos.length > 0) {
-        setExtraImages((prev) => [...prev, ...approvedPhotos]);
-        setVisualAgentState('ready');
-      } else {
-        setVisualNotice('Showing our verified semantic concept visual for this word.');
-      }
-    } catch {
-      setVisualNotice('Additional visual references are resting right now.');
-    } finally {
-      setMoreImagesLoading(false);
-    }
+  const handleRepeatWord = () => {
+    if (!displayWord) return;
+    stopSpeaking();
+    setAudioError('');
+    setAudioPulse(true);
+    void playAudioOrSpeak(displayWord, primaryWord?.audioUrl, {
+      audioUrls: primaryWord?.audioUrls,
+      accent: speechAccent,
+      rate: 'slow',
+      voiceURI: speechVoiceURI || undefined,
+      onLoadingChange: setAudioLoading,
+      onSourceResolved: (source, detail) => {
+        setAudioSource(source);
+        setAudioSourceNote(detail || '');
+      },
+      onEnd: () => {
+        window.setTimeout(() => {
+          void playAudioOrSpeak(displayWord, primaryWord?.audioUrl, {
+            audioUrls: primaryWord?.audioUrls,
+            accent: speechAccent,
+            rate: 'normal',
+            voiceURI: speechVoiceURI || undefined,
+            onEnd: () => {
+              setAudioPulse(false);
+              setAudioLoading(false);
+            },
+          });
+        }, 280);
+      },
+    });
   };
 
   const handleLoadMoreExamples = async () => {
@@ -549,48 +538,107 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
       });
       setHelperResponse(res);
     } catch {
-      setHelperError('Tailored explanation notes are resting right now. See the core meaning above.');
+      setHelperError('Tailored explanation notes are resting right now.');
     } finally {
       setHelperLoading(false);
     }
   };
 
-  const markImageFailed = (url?: string) => {
-    if (!url) return;
-    setFailedImageUrls((prev) => new Set(prev).add(url));
+  const handleGenerateCustomVisual = async (regenerate: boolean, style: VisualGenerationStyle = 'educational') => {
+    if (!primaryWord) return;
+    setVisualLoading(true);
+    setVisualNotice('');
+    try {
+      const { image } = await generateConceptImageApi({
+        word: displayWord,
+        partOfSpeech: primaryWord.partOfSpeech,
+        definition: primaryWord.englishMeaning,
+        abstractMeaning: primaryWord.englishMeaning,
+        visualDescription: primaryWord.visualScenes?.[0]?.visualConcept || primaryWord.imageSearchConcepts?.[0],
+        style,
+        regenerate,
+      });
+      if (image?.imageUrl) {
+        setGeneratedVisual(image);
+      } else {
+        setVisualNotice('Custom visual studio is temporarily unavailable.');
+      }
+    } catch {
+      setVisualNotice('Could not generate custom artwork right now.');
+    } finally {
+      setVisualLoading(false);
+    }
+  };
+
+  const handleLoadMorePhotos = async () => {
+    if (!primaryWord) return;
+    setMoreImagesLoading(true);
+    setVisualNotice('');
+    try {
+      const exclude = verifiedPhotos.map((p) => p.imageUrl).filter((u): u is string => Boolean(u));
+      const { images } = await moreImagesApi(
+        displayWord,
+        [
+          ...(primaryWord.imageSearchConcepts || [displayWord]),
+          ...(primaryWord.synonyms || []).slice(0, 2).map((s) => s.word),
+        ],
+        exclude,
+        moreImagesOffset + 3,
+        false,
+        primaryWord.englishMeaning
+      );
+      const fresh = (images || []).filter(
+        (img) => img.imageUrl && !verifiedPhotos.some((v) => v.imageUrl === img.imageUrl)
+      );
+      if (fresh.length > 0) {
+        setVerifiedPhotos((prev) => [...prev, ...fresh]);
+        setMoreImagesOffset((o) => o + 3);
+      } else {
+        setVisualNotice('No additional verified photos found for this sense.');
+      }
+    } catch {
+      setVisualNotice('Additional photos could not be loaded right now.');
+    } finally {
+      setMoreImagesLoading(false);
+    }
+  };
+
+  const handleImageError = (failedUrl?: string) => {
+    if (!failedUrl) return;
+    setFailedImageUrls((prev) => {
+      const next = new Set(prev);
+      next.add(failedUrl);
+      return next;
+    });
   };
 
   const combinedExamples = [...(primaryWord?.examples || []), ...extraExamples];
-  const heroTopic: ConceptIllustrationTopic =
-    (primaryWord?.visualPlan?.svgTopic as ConceptIllustrationTopic | undefined) ||
-    resolveConceptTopic(displayWord, primaryWord?.englishMeaning || '');
-
-  const mascotId = result?.recommendedMascot || 'word_explorer';
   const moreToKnowInsight = primaryWord?.moreToKnow?.visible ? primaryWord.moreToKnow : null;
+  const heroTopic = primaryWord
+    ? resolveConceptTopic(displayWord, primaryWord.englishMeaning)
+    : 'abstract';
 
   const errorHeadline =
     errorCategory === 'network_timeout'
       ? 'Request timed out — let’s retry'
       : errorCategory === 'rate_limited'
-        ? 'AI helper is taking a brief breather'
+        ? 'Dictionary service is taking a brief breather'
         : errorCategory === 'invalid_word'
-          ? 'Enter a word or clue to search'
-          : 'Vocabulary lookup temporarily unavailable';
+          ? 'Enter a word, clue, or sentence'
+          : 'Dictionary lookup temporarily unavailable';
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 overflow-x-hidden">
-      {/* 1. CLEAN SEARCH HEADER */}
-      <section className="relative overflow-hidden rounded-[2rem] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-6 sm:px-8 sm:py-8">
-        <AnimeEnvironmentLayer environment="dictionary" />
-
-        <div className="relative z-10 mx-auto max-w-3xl space-y-4">
-          <div className="text-center space-y-1.5">
+      {/* Search Bar Section */}
+      <section className="theme-surface-card px-4 py-6 sm:px-7 sm:py-7">
+        <div className="mx-auto max-w-3xl space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--accent-primary)]">
-              SIMPS Neo Word Experience
+              SIMPS English–Tamil Dictionary
             </span>
-            <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
-              One word. <span className="text-[var(--accent-primary)]">Clear in seconds.</span>
-            </h1>
+            <span className="text-xs text-[var(--text-muted)]">
+              Search words, contexts, Tamil clues, or comparisons
+            </span>
           </div>
 
           <div className="relative">
@@ -601,23 +649,23 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
                 if (
                   showSuggestions &&
                   activeSuggestionIndex >= 0 &&
-                  autocompleteItems[activeSuggestionIndex]
+                  activeSuggestionList[activeSuggestionIndex]
                 ) {
-                  void runSmartSearch(autocompleteItems[activeSuggestionIndex].word);
+                  void runSmartSearch(activeSuggestionList[activeSuggestionIndex]);
                   return;
                 }
                 void runSmartSearch();
               }}
-              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl border-2 border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 shadow-sm focus-within:border-[var(--accent-primary)] focus-within:shadow-md transition-all"
+              className="theme-control flex flex-col sm:flex-row items-stretch sm:items-center gap-2 border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-1.5 focus-within:border-[var(--accent-primary)] transition-colors"
             >
               <div className="relative flex-1 flex items-center min-w-0">
-                <Search className="pointer-events-none ml-3 h-5 w-5 text-[var(--accent-primary)] shrink-0" />
+                <Search className="pointer-events-none ml-3 h-4 w-4 text-[var(--text-muted)] shrink-0" />
                 <input
                   ref={searchInputRef}
                   type="text"
                   value={query}
                   role="combobox"
-                  aria-expanded={showSuggestions && autocompleteItems.length > 0}
+                  aria-expanded={showSuggestions && activeSuggestionList.length > 0}
                   aria-autocomplete="list"
                   onChange={(e) => {
                     setQuery(e.target.value);
@@ -630,23 +678,23 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
                     if (e.key === 'Escape') {
                       setShowSuggestions(false);
                       setActiveSuggestionIndex(-1);
-                    } else if (e.key === 'ArrowDown' && autocompleteItems.length > 0) {
+                    } else if (e.key === 'ArrowDown' && activeSuggestionList.length > 0) {
                       e.preventDefault();
                       setShowSuggestions(true);
                       setActiveSuggestionIndex((prev) =>
-                        prev < autocompleteItems.length - 1 ? prev + 1 : 0
+                        prev < activeSuggestionList.length - 1 ? prev + 1 : 0
                       );
-                    } else if (e.key === 'ArrowUp' && autocompleteItems.length > 0) {
+                    } else if (e.key === 'ArrowUp' && activeSuggestionList.length > 0) {
                       e.preventDefault();
                       setShowSuggestions(true);
                       setActiveSuggestionIndex((prev) =>
-                        prev > 0 ? prev - 1 : autocompleteItems.length - 1
+                        prev > 0 ? prev - 1 : activeSuggestionList.length - 1
                       );
                     }
                   }}
-                  placeholder="Search a word, meaning, Tamil clue, or compare (A vs B)..."
-                  aria-label="Enter any word, phrase or meaning"
-                  className="w-full min-w-0 bg-transparent px-3 py-2.5 text-base font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  placeholder="Look up a word, sentence context (e.g. river bank), /IPA/, or compare (A vs B)..."
+                  aria-label="Enter any word, phrase, sentence, or meaning"
+                  className="w-full min-w-0 bg-transparent px-3 py-2 text-base font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                 />
                 {query ? (
                   <button
@@ -658,12 +706,12 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
                       searchInputRef.current?.focus();
                     }}
                     aria-label="Clear search input"
-                    className="mr-1 rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] shrink-0"
+                    className="mr-1 theme-control p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] shrink-0"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 ) : (
-                  <kbd className="hidden sm:inline-flex mr-2 items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)] shrink-0">
+                  <kbd className="hidden sm:inline-flex mr-2 items-center border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)] shrink-0">
                     /
                   </kbd>
                 )}
@@ -672,14 +720,14 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-6 py-3 text-sm font-bold text-white hover:opacity-92 disabled:opacity-60 transition-opacity whitespace-nowrap shrink-0"
+                className="theme-control inline-flex items-center justify-center gap-2 bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-bold text-white hover:opacity-92 disabled:opacity-60 transition-opacity whitespace-nowrap shrink-0"
               >
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <Sparkles className="h-4 w-4" />
+                  <Search className="h-4 w-4" />
                 )}
-                <span>{loading ? 'Exploring...' : 'Explore'}</span>
+                <span>{loading ? 'Searching...' : 'Look Up'}</span>
               </button>
             </form>
 
@@ -698,37 +746,21 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
               }}
             />
           </div>
-
-          {recentSearches.length > 0 && (
-            <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
-              <span className="font-semibold">Recent:</span>
-              {recentSearches.slice(0, 5).map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => void runSmartSearch(item)}
-                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/85 px-2.5 py-1 hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors"
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       </section>
 
-      {/* 2. EMPTY STATE */}
+      {/* Empty State */}
       {!loading && !result && !error && (
         <SimpsEmptyState
           variant="magnifying_glass"
-          title="Understand it. See it. Remember it."
-          description="Enter any English word, describe a meaning, search in தமிழ், or compare two words side by side."
+          title="Editorial clarity for every word."
+          description="Enter an English word, a contextual sentence, a Tamil clue, or a word comparison."
           action={STARTER_SEARCHES.map((word) => (
             <button
               key={word}
               type="button"
               onClick={() => void runSmartSearch(word)}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors"
+              className="theme-control border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors"
             >
               {word}
             </button>
@@ -736,35 +768,32 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
         />
       )}
 
-      {/* 3. LOADING STATE */}
+      {/* Loading State */}
       {loading && (
         <SimpsLoadingState
-          headline="Opening your word guide..."
-          subtitle="Gathering a crisp English meaning, natural Tamil translation, visual scene, and real example."
+          headline="Looking up dictionary entry..."
+          subtitle="Resolving definition, IPA phonetics, Tamil meaning, and visual context."
           mascot="word_explorer"
         />
       )}
 
-      {/* 4. ERROR STATE */}
+      {/* Error State */}
       {error && !loading && (
         <section
           role="alert"
-          className="rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-5"
+          className="theme-surface-card border-rose-300 dark:border-rose-900/60 p-6 flex flex-col sm:flex-row items-center justify-between gap-4"
         >
-          <div className="flex flex-col sm:flex-row items-center gap-5">
-            <CloudThinkerSVG className="w-20 h-20 shrink-0" />
-            <div className="space-y-1.5 text-center sm:text-left">
-              <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                {errorHeadline}
-              </h2>
-              <p className="text-sm text-rose-700 dark:text-rose-200">{error}</p>
-            </div>
+          <div className="space-y-1">
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+              {errorHeadline}
+            </h2>
+            <p className="text-sm text-rose-700 dark:text-rose-200">{error}</p>
           </div>
           {query.trim() && (
             <button
               type="button"
               onClick={() => void runSmartSearch(query)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-bold text-white hover:opacity-90 shrink-0 whitespace-nowrap"
+              className="theme-control inline-flex items-center gap-2 bg-[var(--accent-primary)] px-4 py-2 text-xs font-bold text-white hover:opacity-90 shrink-0"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Retry Search</span>
@@ -773,18 +802,18 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
         </section>
       )}
 
-      {/* 5. SPELLING SUGGESTION ONLY */}
+      {/* Spelling Suggestion Only */}
       {result && !loading && !primaryWord && !result.comparison && (
-        <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
+        <section className="theme-surface-card p-6 sm:p-8 space-y-5">
           <div className="flex flex-col sm:flex-row items-center gap-4">
-            <CloudThinkerSVG className="w-20 h-20 shrink-0" />
+            <CloudThinkerSVG className="w-16 h-16 shrink-0" />
             <div>
-              <h2 className="font-display text-2xl font-bold text-[var(--text-primary)]">
+              <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
                 Did you mean one of these words?
               </h2>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
                 {result.clarificationNote ||
-                  `We could not find an exact entry for "${result.query}", so here are close matches instead of guessing.`}
+                  `No exact dictionary entry matched "${result.query}". Choose a verified close match below.`}
               </p>
             </div>
           </div>
@@ -796,10 +825,10 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
                   key={item.word}
                   type="button"
                   onClick={() => void runSmartSearch(item.word)}
-                  className="flex items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-left hover:border-[var(--accent-primary)] transition-colors"
+                  className="theme-control flex items-center justify-between border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-left hover:border-[var(--accent-primary)] transition-colors"
                 >
                   <div>
-                    <p className="font-display text-lg font-bold text-[var(--text-primary)]">
+                    <p className="font-display text-base font-bold text-[var(--text-primary)]">
                       {item.word}
                     </p>
                     <p className="text-xs text-[var(--text-muted)]">{item.hint}</p>
@@ -812,169 +841,178 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
         </section>
       )}
 
-      {/* 6. COMPARISON MODE RESULT */}
+      {/* Comparison Mode Result */}
       {result && !loading && result.intent === 'comparison' && result.comparison && (
-        <section className="space-y-6">
-          <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-5">
-              <div className="space-y-1">
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)]">
-                  <GitCompare className="h-3.5 w-3.5" />
-                  <span>Word Comparison</span>
-                </p>
-                <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-[var(--text-primary)]">
-                  {result.comparison.words.join(' vs ')}
-                </h2>
-              </div>
-              <MascotSprite
-                character="word_explorer"
-                expression="happy"
-                pose="teaching"
-                className="w-16 h-20 shrink-0"
-              />
-            </div>
-
-            <p className="text-base text-[var(--text-primary)] leading-relaxed max-w-[65ch]">
-              {result.comparison.overview}
+        <section className="theme-surface-card p-6 sm:p-8 space-y-6">
+          <div className="border-b border-[var(--border-subtle)] pb-4 space-y-1">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)]">
+              <GitCompare className="h-3.5 w-3.5" />
+              <span>Word Comparison</span>
             </p>
-            {result.comparison.tamilExplanation && (
-              <p className="font-tamil text-base font-medium text-[var(--accent-primary)] leading-relaxed">
-                {result.comparison.tamilExplanation}
-              </p>
-            )}
-
-            <div className="grid gap-5 md:grid-cols-2 md:divide-x md:divide-[var(--border-subtle)]">
-              {result.comparison.comparisonTable.map((item, idx) => (
-                <article
-                  key={item.word}
-                  className={`${idx > 0 ? 'md:pl-6' : 'md:pr-2'} space-y-2.5`}
-                >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="font-editorial text-2xl font-bold text-[var(--text-primary)]">
-                      {item.word}
-                    </h3>
-                    <span className="text-xs text-[var(--text-muted)]">
-                      {item.intensity} · {item.formality}
-                    </span>
-                  </div>
-                  {item.tamilMeaning && (
-                    <p className="font-tamil text-sm font-semibold text-[var(--accent-primary)]">
-                      {item.tamilMeaning}
-                    </p>
-                  )}
-                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                    {item.nuance}
-                  </p>
-                  <p className="text-xs italic text-[var(--text-muted)]">
-                    &ldquo;{item.example}&rdquo;
-                  </p>
-                  <div className="pt-1 flex items-center justify-between gap-2">
-                    <span className="text-xs text-[var(--text-muted)]">{item.bestContext}</span>
-                    <button
-                      type="button"
-                      onClick={() => void runSmartSearch(item.word)}
-                      className="text-xs font-bold text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0"
-                    >
-                      Explore {item.word} →
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            {result.comparison.keyDifferences?.length > 0 && (
-              <div className="border-t border-[var(--border-subtle)] pt-5 space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Key Differences
-                </h3>
-                <ul className="space-y-1.5 text-sm text-[var(--text-primary)]">
-                  {result.comparison.keyDifferences.map((diff, i) => (
-                    <li key={i}>• {diff}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <h2 className="theme-hero-word text-3xl sm:text-4xl text-[var(--text-primary)]">
+              {result.comparison.words.join(' vs ')}
+            </h2>
           </div>
+
+          <p className="text-base text-[var(--text-primary)] leading-relaxed max-w-[65ch]">
+            {result.comparison.overview}
+          </p>
+          {result.comparison.tamilExplanation && (
+            <p className="font-tamil text-base font-medium text-[var(--accent-primary)] leading-relaxed">
+              {result.comparison.tamilExplanation}
+            </p>
+          )}
+
+          <div className="grid gap-5 md:grid-cols-2 md:divide-x md:divide-[var(--border-subtle)]">
+            {result.comparison.comparisonTable.map((item, idx) => (
+              <article
+                key={item.word}
+                className={`${idx > 0 ? 'md:pl-6' : 'md:pr-2'} space-y-2`}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="theme-hero-word text-2xl text-[var(--text-primary)]">
+                    {item.word}
+                  </h3>
+                  <span className="text-xs text-[var(--text-muted)]">
+                    {item.intensity} · {item.formality}
+                  </span>
+                </div>
+                {item.tamilMeaning && (
+                  <p className="font-tamil text-sm font-semibold text-[var(--accent-primary)]">
+                    {item.tamilMeaning}
+                  </p>
+                )}
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {item.nuance}
+                </p>
+                <p className="text-xs italic text-[var(--text-muted)]">
+                  &ldquo;{item.example}&rdquo;
+                </p>
+                <div className="pt-1 flex items-center justify-between gap-2">
+                  <span className="text-xs text-[var(--text-muted)]">{item.bestContext}</span>
+                  <button
+                    type="button"
+                    onClick={() => void runSmartSearch(item.word)}
+                    className="text-xs font-bold text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0"
+                  >
+                    Explore {item.word} →
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {result.comparison.keyDifferences?.length > 0 && (
+            <div className="border-t border-[var(--border-subtle)] pt-4 space-y-1.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Key Differences
+              </h3>
+              <ul className="space-y-1 text-sm text-[var(--text-primary)]">
+                {result.comparison.keyDifferences.map((diff, i) => (
+                  <li key={i}>• {diff}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
       )}
 
-      {/* 7. SIMPS NEO WORD EXPERIENCE — CLEAN VISUAL & LEARNING HIERARCHY */}
+      {/* HERO DICTIONARY RESULT — ASYMMETRIC FOLIO WITH VISIBLE VISUAL PLATE */}
       {result && !loading && primaryWord && (
-        <article className="space-y-8">
+        <article className="space-y-6">
           {result.usedFallbackNotice && (
-            <p className="rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+            <p className="theme-control border border-amber-300 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-2 text-xs text-amber-800 dark:text-amber-200">
               {result.usedFallbackNotice}
             </p>
           )}
 
-          {/* Header & Primary Definition */}
-          <header className="space-y-5 border-b border-[var(--border-subtle)] pb-6">
-            <WordHeader
-              word={displayWord}
-              partOfSpeech={primaryWord.partOfSpeech}
-              ipa={primaryWord.ipa}
-              phonetic={primaryWord.phonetic}
-              tamilApproximation={primaryWord.pronunciation?.tamilApproximation}
-              cefrLevel={primaryWord.cefrLevel}
-              difficulty={primaryWord.difficulty}
-              relevanceLabel={result.relevanceLabel}
-              audioUrl={primaryWord.audioUrl}
-              audioPulse={audioPulse}
-              copiedWord={copiedWord}
-              isSaved={Boolean(isSavedForReview?.(displayWord))}
-              canSave={Boolean(onSaveForReview)}
-              hasPronunciationCoach={Boolean(primaryWord.pronunciation)}
-              pronunciationOpen={pronunciationOpen}
-              canTeachInStory={Boolean(onTeachInStory)}
-              englishMeaning={primaryWord.englishMeaning}
-              tamilMeaning={primaryWord.tamilMeaning}
-              onSpeak={handleSpeakWord}
-              onCopy={() => void handleCopyWord()}
-              onSave={() => {
-                if (!onSaveForReview) return;
-                playSoundCue('bookmark');
-                onSaveForReview({
-                  word: displayWord,
-                  partOfSpeech: primaryWord.partOfSpeech,
-                  englishMeaning: primaryWord.englishMeaning,
-                  tamilMeaning: primaryWord.tamilMeaning,
-                  ipa: primaryWord.ipa || primaryWord.phonetic || '',
-                });
-              }}
-              onTogglePronunciation={() => setPronunciationOpen((v) => !v)}
-              onTeachInStory={() =>
-                onTeachInStory?.([
-                  displayWord,
-                  ...(primaryWord.synonyms || []).slice(0, 2).map((s) => s.word),
-                ])
-              }
-            />
+          {/* Asymmetric Folio Grid: Left Dictionary Entry (8 cols) + Right Visual Plate (4 cols) */}
+          <div className="grid gap-6 lg:grid-cols-12 items-start">
+            <div className="lg:col-span-8 space-y-6">
+              {/* 1. Word Heading + 2. IPA Pronunciation + 3. Audio Button + 4. Part of Speech + 5. Primary Definition */}
+              <section className="theme-surface-card p-6 sm:p-8 space-y-5">
+                <WordHeader
+                  word={displayWord}
+                  partOfSpeech={primaryWord.partOfSpeech}
+                  ipa={primaryWord.ipa}
+                  ipaVariants={primaryWord.ipaVariants}
+                  phonetic={primaryWord.phonetic}
+                  syllables={primaryWord.pronunciation?.syllableDisplay || primaryWord.syllables}
+                  cefrLevel={primaryWord.cefrLevel}
+                  difficulty={primaryWord.difficulty}
+                  usageLabels={primaryWord.usageLabels}
+                  inflections={primaryWord.inflections}
+                  sourceTiers={primaryWord.sourceTiers}
+                  contextualMatchReason={
+                    primaryWord.contextualMatchReason || result.relevanceLabel
+                  }
+                  audioUrl={primaryWord.audioUrl}
+                  audioUrls={primaryWord.audioUrls}
+                  audioPulse={audioPulse}
+                  audioLoading={audioLoading}
+                  audioError={audioError}
+                  audioSource={audioSource}
+                  audioSourceNote={audioSourceNote}
+                  accent={speechAccent}
+                  rate={speechRate}
+                  voiceURI={speechVoiceURI}
+                  copiedWord={copiedWord}
+                  isSaved={Boolean(isSavedForReview?.(displayWord))}
+                  canSave={Boolean(onSaveForReview)}
+                  canOpenPronunciationStudio={Boolean(onOpenPronunciationStudio)}
+                  englishMeaning={primaryWord.englishMeaning}
+                  tamilMeaning={primaryWord.tamilMeaning}
+                  onSpeak={handleSpeakWord}
+                  onRepeat={handleRepeatWord}
+                  onAccentChange={(acc) => {
+                    setSpeechAccent(acc);
+                    handleSpeakWord(speechRate, acc);
+                  }}
+                  onRateChange={setSpeechRate}
+                  onVoiceChange={setSpeechVoiceURI}
+                  onCopy={() => void handleCopyWord()}
+                  onSave={() => {
+                    if (!onSaveForReview) return;
+                    playSoundCue('bookmark');
+                    onSaveForReview({
+                      word: displayWord,
+                      partOfSpeech: primaryWord.partOfSpeech,
+                      englishMeaning: primaryWord.englishMeaning,
+                      tamilMeaning: primaryWord.tamilMeaning,
+                      ipa: primaryWord.ipa || primaryWord.phonetic || '',
+                      exampleSentence: primaryWord.examples?.[0]?.sentence || '',
+                      pronunciation:
+                        primaryWord.pronunciation?.simplePhoneticGuide || primaryWord.phonetic || '',
+                      category: primaryWord.partOfSpeech || 'General Vocabulary',
+                    });
+                  }}
+                  onOpenPronunciationStudio={onOpenPronunciationStudio}
+                />
 
-            <PrimaryDefinition
-              definition={primaryWord.englishMeaning}
-              clarificationNote={result.clarificationNote}
-            />
-          </header>
+                {/* 5. Primary Definition */}
+                <div className="border-t border-[var(--border-subtle)] pt-4">
+                  <PrimaryDefinition
+                    definition={primaryWord.englishMeaning}
+                    clarificationNote={result.clarificationNote}
+                  />
+                </div>
+              </section>
 
-          {/* Optional Pronunciation Coach */}
-          {pronunciationOpen && primaryWord.pronunciation && (
-            <section className="rounded-2xl border border-[#0891B2]/40 bg-[var(--bg-elevated)] p-5 sm:p-6">
-              <PronunciationCoachPanel
-                dossier={primaryWord.pronunciation}
-                defaultAccent={preferredAccent}
-                onPracticeRecorded={onPracticeRecorded}
+              {/* 6. Proportionate Tamil Meaning */}
+              <TamilMeaning
+                tamilMeaning={primaryWord.tamilMeaning}
+                tamilSimpleExplanation={primaryWord.tamilSimpleExplanation}
+                tamilNeedsReview={primaryWord.tamilNeedsReview}
               />
-            </section>
-          )}
+            </div>
 
-          {/* 2-Column Visual & Bilingual Meaning Stage (Stacks vertically on mobile: Illustration -> Tamil -> Example) */}
-          <section className="grid gap-7 lg:grid-cols-12 items-start">
-            <div className="lg:col-span-5 min-w-0">
+            {/* Right Column: Visual Context Plate */}
+            <aside className="lg:col-span-4 lg:sticky lg:top-24">
               <AnimeIllustration
                 word={displayWord}
                 partOfSpeech={primaryWord.partOfSpeech}
                 englishMeaning={primaryWord.englishMeaning}
-                visualConcept={primaryWord.visualPlan?.visualConcept}
+                visualConcept={primaryWord.visualScenes?.[0]?.visualConcept || primaryWord.imageSearchConcepts?.[0]}
                 heroTopic={heroTopic}
                 synonyms={(primaryWord.synonyms || []).map((s) => s.word)}
                 verifiedPhotos={verifiedPhotos}
@@ -984,38 +1022,39 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
                 visualLoading={visualLoading}
                 moreImagesLoading={moreImagesLoading}
                 visualNotice={visualNotice}
-                onImageError={markImageFailed}
-                onInspectImage={setModalItem}
-                onGenerateVisual={(regen, style) => void handleGenerateVisual(regen, style)}
+                onImageError={handleImageError}
+                onInspectImage={setInspectedImage}
+                onGenerateVisual={(regen, style) => void handleGenerateCustomVisual(regen, style)}
                 onLoadMorePhotos={() => void handleLoadMorePhotos()}
               />
-            </div>
+            </aside>
+          </div>
 
-            <div className="lg:col-span-7 space-y-5 min-w-0">
-              <TamilMeaning
-                tamilMeaning={primaryWord.tamilMeaning}
-                tamilSimpleExplanation={primaryWord.tamilSimpleExplanation}
-                tamilNeedsReview={primaryWord.tamilNeedsReview}
-              />
+          {/* 7. Example Sentences */}
+          <ExampleSentence
+            word={displayWord}
+            examples={combinedExamples}
+            enriching={enriching}
+            moreExamplesLoading={moreExamplesLoading}
+            examplesNotice={examplesNotice}
+            onLoadMoreExamples={() => void handleLoadMoreExamples()}
+          />
 
-              <ExampleSentence
-                word={displayWord}
-                examples={combinedExamples}
-                enriching={enriching}
-                moreExamplesLoading={moreExamplesLoading}
-                examplesNotice={examplesNotice}
-                onLoadMoreExamples={() => void handleLoadMoreExamples()}
-              />
-            </div>
-          </section>
+          {/* 8. Additional Meanings */}
+          <ExpandableMeanings
+            word={displayWord}
+            primaryWord={primaryWord}
+            section="additional"
+            onSelectWord={(next) => void runSmartSearch(next)}
+          />
 
-          {/* Synonyms & Opposites / Related */}
+          {/* 9. Synonyms & Antonyms */}
           {((primaryWord.synonyms?.length || 0) > 0 ||
             (primaryWord.antonyms?.length || 0) > 0 ||
             (primaryWord.relatedWords?.length || 0) > 0 ||
             result.alternatives.length > 0 ||
             (result.spellingSuggestions?.length || 0) > 0) && (
-            <section className="grid gap-6 md:grid-cols-2 border-t border-[var(--border-subtle)] pt-6">
+            <section className="theme-surface-card grid gap-6 md:grid-cols-2 p-6">
               <SynonymList
                 synonyms={primaryWord.synonyms || []}
                 onSelectWord={(next) => void runSmartSearch(next)}
@@ -1034,24 +1073,25 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
             </section>
           )}
 
-          {/* Progressive Disclosure Learning Stack */}
+          {/* 10. Collocations & Usage · 11. Etymology · 12. Related Words & Attribution */}
           <ExpandableMeanings
             word={displayWord}
             primaryWord={primaryWord}
-            mascotId={mascotId}
+            section="advanced"
             activeHelperStyle={activeHelperStyle}
             helperResponse={helperResponse}
             helperLoading={helperLoading}
             helperError={helperError}
             onSelectHelper={(style) => void handleSelectQuickHelper(style)}
             onSelectWord={(next) => void runSmartSearch(next)}
+            onOpenPronunciationStudio={onOpenPronunciationStudio}
           />
 
-          {/* Quality-Gated More To Know */}
+          {/* Optional Concise Note */}
           {moreToKnowInsight && (
             <section
               aria-label="More to know about this word"
-              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] overflow-hidden"
+              className="theme-surface-card overflow-hidden"
             >
               <button
                 type="button"
@@ -1059,21 +1099,13 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
                 aria-expanded={moreOpen}
                 className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left hover:bg-[var(--bg-subtle)] transition-colors"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <MascotSprite
-                    character={mascotId}
-                    expression="happy"
-                    pose="holding_book"
-                    className="w-10 h-12 shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
-                      {moreToKnowInsight.title}
-                    </h3>
-                    <p className="text-xs text-[var(--text-secondary)] line-clamp-1">
-                      {moreToKnowInsight.summary}
-                    </p>
-                  </div>
+                <div className="min-w-0">
+                  <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
+                    {moreToKnowInsight.title}
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)] line-clamp-1">
+                    {moreToKnowInsight.summary}
+                  </p>
                 </div>
                 {moreOpen ? (
                   <ChevronUp className="h-4 w-4 text-[var(--accent-primary)] shrink-0" />
@@ -1083,32 +1115,22 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
               </button>
 
               {moreOpen && (
-                <div className="border-t border-[var(--border-subtle)] px-5 py-5 space-y-4 bg-[var(--bg-subtle)]">
+                <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3 bg-[var(--bg-subtle)]">
                   <p className="text-sm text-[var(--text-primary)] leading-relaxed max-w-[65ch]">
                     {moreToKnowInsight.summary}
                   </p>
-
                   {moreToKnowInsight.tamilSummary && (
                     <p className="font-tamil text-sm font-medium text-[var(--accent-primary)] leading-relaxed">
                       {moreToKnowInsight.tamilSummary}
                     </p>
                   )}
-
                   {moreToKnowInsight.detailPoints && moreToKnowInsight.detailPoints.length > 0 && (
-                    <ul className="space-y-1.5 text-sm text-[var(--text-secondary)]">
+                    <ul className="space-y-1 text-sm text-[var(--text-secondary)]">
                       {moreToKnowInsight.detailPoints.map((pt, idx) => (
                         <li key={idx}>• {pt}</li>
                       ))}
                     </ul>
                   )}
-
-                  <MascotTeachingPanel
-                    character={mascotId}
-                    expression="happy"
-                    pose="holding_book"
-                    compact
-                    message={`Spot "${displayWord}" in everyday reading this week and link it with its Tamil sense (${primaryWord.tamilMeaning}).`}
-                  />
                 </div>
               )}
             </section>
@@ -1117,9 +1139,9 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
       )}
 
       <ImageGalleryModal
-        item={modalItem}
-        failed={Boolean(modalItem?.imageUrl && failedImageUrls.has(modalItem.imageUrl))}
-        onClose={() => setModalItem(null)}
+        item={inspectedImage}
+        failed={Boolean(inspectedImage?.imageUrl && failedImageUrls.has(inspectedImage.imageUrl))}
+        onClose={() => setInspectedImage(null)}
       />
     </div>
   );

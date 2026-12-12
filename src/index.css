@@ -2,65 +2,101 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", sans-serif;
-  --font-sans: "Plus Jakarta Sans", "Noto Sans Tamil", system-ui, sans-serif;
-  --font-serif: "Cormorant Garamond", Georgia, serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Syne", "Bricolage Grotesque", sans-serif;
+  --font-bricolage: "Bricolage Grotesque", "DM Sans", sans-serif;
+  --font-sans: "DM Sans", "Noto Sans Tamil", system-ui, sans-serif;
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-:root {
-  --bg-canvas: #FFFDF7;
-  --bg-elevated: #FFFFFF;
-  --bg-subtle: #F7F4EC;
-  --bg-glass: rgba(255, 253, 247, 0.86);
-  --border-subtle: #EAE4D7;
-  --text-primary: #141933;
-  --text-secondary: #475569;
-  --text-muted: #64748B;
-  --accent-primary: #6D28D9;
+/* ============================================================================
+ * A. OXFORD EDITORIAL (Default Light Theme)
+ * Warm ivory manuscript canvas, sculptural Fraunces serif, classical ink & violet.
+ * ========================================================================== */
+:root,
+html[data-theme="oxford"] {
+  --bg-canvas: #FAF7F0;
+  --bg-elevated: #FFFDF9;
+  --bg-subtle: #F2ECE0;
+  --bg-glass: rgba(250, 247, 240, 0.94);
+  --border-subtle: #DFD6C5;
+  --border-strong: #BFB39C;
+  --text-primary: #191615;
+  --text-secondary: #403B38;
+  --text-muted: #6B635C;
+  --accent-primary: #5B21B6;
   --accent-soft: #EDE9FE;
 
-  /* Category Coding Tokens (60-30-10 discipline) */
-  --cat-grammar: #6D28D9;
-  --cat-vocab: #FF5A5F;
-  --cat-speaking: #0891B2;
-  --cat-writing: #DB2777;
-  --cat-dictionary: #7C3AED;
-  --cat-gold: #D97706;
+  /* Design System Structural Tokens */
+  --theme-heading-font: var(--font-serif);
+  --theme-body-font: var(--font-sans);
+  --theme-radius-card: 0.5rem;
+  --theme-radius-control: 0.375rem;
+  --theme-card-shadow: none;
+  --theme-audio-shadow: 0 1px 2px rgba(91, 33, 182, 0.12);
+  --theme-heading-tracking: -0.02em;
+
+  /* Category Coding Tokens */
+  --cat-grammar: #5B21B6;
+  --cat-vocab: #B91C1C;
+  --cat-speaking: #0F766E;
+  --cat-writing: #9D174D;
+  --cat-dictionary: #6D28D9;
+  --cat-gold: #B45309;
 }
 
-html.dark {
-  --bg-canvas: #0F1221;
-  --bg-elevated: #171C31;
-  --bg-subtle: #111629;
-  --bg-glass: rgba(23, 28, 49, 0.85);
-  --border-subtle: #252D4B;
-  --text-primary: #F3F5FC;
+/* ============================================================================
+ * B. NEON INTELLIGENCE
+ * Deep obsidian charcoal surfaces, bold Syne geometric display, electric violet.
+ * ========================================================================== */
+html.dark,
+html[data-theme="neon"] {
+  --bg-canvas: #0B0D14;
+  --bg-elevated: #131725;
+  --bg-subtle: #0F1320;
+  --bg-glass: rgba(11, 13, 20, 0.92);
+  --border-subtle: #242B45;
+  --border-strong: #3E4876;
+  --text-primary: #F3F5FD;
   --text-secondary: #CBD5E1;
   --text-muted: #94A3B8;
-  --accent-soft: rgba(109, 40, 217, 0.24);
+  --accent-primary: #8B5CF6;
+  --accent-soft: rgba(139, 92, 246, 0.2);
+
+  --theme-heading-font: var(--font-display);
+  --theme-body-font: var(--font-sans);
+  --theme-radius-card: 0.625rem;
+  --theme-radius-control: 0.5rem;
+  --theme-card-shadow: none;
+  --theme-audio-shadow: 0 0 18px rgba(139, 92, 246, 0.32);
+  --theme-heading-tracking: -0.025em;
+  color-scheme: dark;
 }
 
-html.theme-anime {
-  --bg-canvas: #131129;
-  --bg-elevated: #1B1838;
-  --bg-subtle: #161330;
-  --bg-glass: rgba(27, 24, 56, 0.82);
-  --border-subtle: #312B5B;
-  --text-primary: #FAF7FF;
-  --text-secondary: #D8CCF5;
-  --text-muted: #A798CF;
-}
-
-html.theme-minimal {
-  --bg-canvas: #FAFAF9;
+/* ============================================================================
+ * C. SWISS MINIMAL
+ * Pure white surface, Bricolage Grotesque typography, razor-sharp hairline grid.
+ * ========================================================================== */
+html[data-theme="swiss"] {
+  --bg-canvas: #FFFFFF;
   --bg-elevated: #FFFFFF;
   --bg-subtle: #F4F4F5;
-  --bg-glass: rgba(255, 255, 255, 0.94);
+  --bg-glass: rgba(255, 255, 255, 0.96);
   --border-subtle: #E4E4E7;
-  --text-primary: #18181B;
+  --border-strong: #18181B;
+  --text-primary: #09090B;
   --text-secondary: #3F3F46;
   --text-muted: #71717A;
+  --accent-primary: #4338CA;
+  --accent-soft: #EEF2FF;
+
+  --theme-heading-font: var(--font-bricolage);
+  --theme-body-font: var(--font-sans);
+  --theme-radius-card: 0.125rem;
+  --theme-radius-control: 0.125rem;
+  --theme-card-shadow: none;
+  --theme-audio-shadow: none;
+  --theme-heading-tracking: -0.03em;
 }
 
 html.font-scale-compact {
@@ -73,7 +109,7 @@ html.font-scale-large {
 
 @layer base {
   html {
-    font-family: var(--font-sans);
+    font-family: var(--theme-body-font);
     color: var(--text-primary);
     background-color: var(--bg-canvas);
     scroll-behavior: smooth;
@@ -86,23 +122,31 @@ html.font-scale-large {
     color: var(--text-primary);
   }
 
-  html.dark {
-    color: var(--text-primary);
-    background-color: var(--bg-canvas);
-    color-scheme: dark;
-  }
-
   h1, h2, h3, .font-display {
-    font-family: var(--font-display);
+    font-family: var(--theme-heading-font);
+    letter-spacing: var(--theme-heading-tracking);
     text-wrap: balance;
   }
 
   .font-editorial {
     font-family: var(--font-serif);
+    font-variation-settings: "SOFT" 40, "WONK" 1;
+  }
+
+  .font-syne {
+    font-family: var(--font-display);
+  }
+
+  .font-bricolage {
+    font-family: var(--font-bricolage);
   }
 
   .font-tamil {
     font-family: "Noto Sans Tamil", var(--font-sans);
+  }
+
+  .font-mono {
+    font-variant-numeric: tabular-nums;
   }
 
   button:not(:disabled),
@@ -112,7 +156,51 @@ html.font-scale-large {
   }
 }
 
-/* Atmospheric Anime Particle & Depth Motion */
+/* Structural Theme Surface Utilities */
+.theme-surface-card {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--theme-radius-card);
+  box-shadow: var(--theme-card-shadow);
+}
+
+.theme-control {
+  border-radius: var(--theme-radius-control);
+}
+
+.theme-audio-btn {
+  border-radius: var(--theme-radius-control);
+  box-shadow: var(--theme-audio-shadow);
+}
+
+html[data-theme="oxford"] .theme-hero-word {
+  font-family: var(--font-serif);
+  font-variation-settings: "opsz" 96, "SOFT" 50, "WONK" 1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+html[data-theme="neon"] .theme-hero-word {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+html[data-theme="swiss"] .theme-hero-word {
+  font-family: var(--font-bricolage);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+html[data-theme="swiss"] .theme-surface-card {
+  border-color: #D4D4D8;
+}
+
+html[data-theme="neon"] .theme-audio-btn[data-active="true"] {
+  box-shadow: 0 0 24px rgba(139, 92, 246, 0.55);
+}
+
+/* Atmospheric Particle & Wave Motion */
 @keyframes simps-float-slow {
   0%, 100% {
     transform: translateY(0px) translateX(0px);

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ImagePlus, Loader2, Maximize2, RefreshCw } from 'lucide-react';
 import { resolveCuratedSemanticAsset } from '../../lib/semanticImageAssets';
 import { SEMANTIC_VISUAL_GUIDE, scoreVisualRelevance } from '../../shared/semanticVisualManifest';
@@ -58,7 +58,6 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
   onLoadMorePhotos,
 }) => {
   const [selectedStyle, setSelectedStyle] = useState<VisualGenerationStyle>('educational');
-  const [imgLoaded, setImgLoaded] = useState(false);
 
   const curatedSemantic = useMemo(
     () => resolveCuratedSemanticAsset(word, englishMeaning),
@@ -83,7 +82,7 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
   // 1. User-generated custom AI visual (in chosen style)
   // 2. Curated semantic generated asset matching the word's core meaning
   // 3. Highest-ranked verified photograph / diagram
-  // 4. Dedicated Concept SVG educational scene (never unrelated anime portraits)
+  // 4. Dedicated Concept SVG scene fallback
   const activeHero: VisualImageItem | null = useMemo(() => {
     if (generatedVisual?.imageUrl && !failedImageUrls.has(generatedVisual.imageUrl)) {
       return generatedVisual;
@@ -93,10 +92,6 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
     }
     return rankedVerifiedPhotos[0] || null;
   }, [generatedVisual, failedImageUrls, curatedSemantic, rankedVerifiedPhotos]);
-
-  useEffect(() => {
-    setImgLoaded(false);
-  }, [activeHero?.imageUrl]);
 
   const secondaryVisuals = useMemo(() => {
     const pool = [...rankedVerifiedPhotos];
@@ -115,30 +110,25 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
     activeHero?.englishCaption ||
     guideEntry?.caption ||
     visualConcept ||
-    `Visual concept illustrating "${word}".`;
+    `Visual plate illustrating "${word}".`;
 
   const isDiagramHero = activeHero?.kind === 'diagram';
 
   return (
-    <div className="space-y-3">
-      <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-xs">
+    <figure className="space-y-3">
+      <div className="theme-surface-card overflow-hidden">
         {activeHero?.imageUrl ? (
           <div className="group relative">
             <div className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--bg-subtle)]">
-              {!imgLoaded && (
-                <div className="absolute inset-0 animate-pulse bg-[var(--bg-subtle)]" aria-hidden="true" />
-              )}
               <img
+                key={activeHero.imageUrl}
                 src={activeHero.imageUrl}
                 alt={activeHero.englishCaption || `Visual illustration for ${word}`}
                 referrerPolicy="no-referrer"
                 loading="eager"
-                onLoad={() => setImgLoaded(true)}
                 onError={() => onImageError(activeHero.imageUrl)}
                 onClick={() => onInspectImage(activeHero)}
-                className={`h-full w-full cursor-pointer transition-all duration-500 ${
-                  imgLoaded ? 'opacity-100' : 'opacity-0'
-                } ${
+                className={`h-full w-full cursor-pointer transition-transform duration-300 ${
                   isDiagramHero
                     ? 'object-contain p-2'
                     : 'object-cover object-center group-hover:scale-[1.02]'
@@ -148,18 +138,18 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
                 type="button"
                 onClick={() => onInspectImage(activeHero)}
                 aria-label={`Inspect visual for ${word}`}
-                className="absolute right-2.5 top-2.5 rounded-xl bg-[#141933]/75 p-2 text-white opacity-90 hover:bg-[#141933] transition-opacity"
+                className="theme-control absolute right-2.5 top-2.5 bg-black/70 p-1.5 text-white hover:bg-black transition-colors"
               >
-                <Maximize2 className="h-4 w-4" />
+                <Maximize2 className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            <div className="space-y-1 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3">
+            <figcaption className="space-y-1 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5">
               <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--accent-primary)]">
                 <span className="truncate">
                   {activeHero.isAiGenerated
-                    ? `SIMPS AI Studio · ${selectedStyle}`
-                    : activeHero.attribution || 'SIMPS AI Concept Studio'}
+                    ? `Visual Plate · ${selectedStyle}`
+                    : activeHero.attribution || 'Visual Context'}
                 </span>
                 {activeHero.sourcePageUrl && (
                   <a
@@ -173,19 +163,19 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
                 )}
               </div>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{heroCaption}</p>
-            </div>
+            </figcaption>
           </div>
         ) : (
-          <div className="p-4 space-y-2.5">
+          <div className="p-3.5 space-y-2.5">
             <WordConceptIllustrationSVG topic={heroTopic} className="w-full aspect-[4/3]" />
-            <div className="space-y-0.5 px-1">
+            <figcaption className="space-y-0.5 border-t border-[var(--border-subtle)] pt-2">
               <p className="text-[11px] font-semibold text-[var(--accent-primary)]">
-                SIMPS AI Concept Vector
+                Concept Diagram
               </p>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                 {guideEntry?.caption || visualConcept || `Visual concept illustrating "${word}".`}
               </p>
-            </div>
+            </figcaption>
           </div>
         )}
       </div>
@@ -197,7 +187,7 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
               key={img.id}
               type="button"
               onClick={() => onInspectImage(img)}
-              className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] transition-colors"
+              className="theme-control overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-[var(--accent-primary)] transition-colors"
             >
               <img
                 src={img.imageUrl}
@@ -218,7 +208,7 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
           value={selectedStyle}
           onChange={(e) => setSelectedStyle(e.target.value as VisualGenerationStyle)}
           disabled={visualLoading}
-          className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-60"
+          className="theme-control border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-60"
         >
           {VISUAL_STYLE_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -231,7 +221,7 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
           type="button"
           disabled={visualLoading}
           onClick={() => onGenerateVisual(Boolean(generatedVisual), selectedStyle)}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 py-2 text-xs font-bold text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white transition-colors disabled:opacity-60 whitespace-nowrap"
+          className="theme-control flex-1 inline-flex items-center justify-center gap-1.5 border border-[var(--border-subtle)] bg-[var(--accent-soft)] px-3 py-2 text-xs font-bold text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white transition-colors disabled:opacity-60 whitespace-nowrap"
         >
           {visualLoading ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -245,7 +235,7 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
               ? 'Illustrating...'
               : generatedVisual
                 ? 'Regenerate Art'
-                : 'Generate Custom Art'}
+                : 'Generate Art'}
           </span>
         </button>
 
@@ -253,9 +243,9 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
           type="button"
           disabled={moreImagesLoading}
           onClick={onLoadMorePhotos}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--accent-primary)] disabled:opacity-60 whitespace-nowrap"
+          className="theme-control inline-flex items-center justify-center gap-1.5 border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--accent-primary)] disabled:opacity-60 whitespace-nowrap"
         >
-          {moreImagesLoading ? 'Searching...' : 'More Visuals'}
+          {moreImagesLoading ? 'Searching...' : 'More'}
         </button>
       </div>
 
@@ -265,11 +255,12 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
       {!visualNotice && visualAgentState === 'searching' && (
         <p className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
           <Loader2 className="h-3 w-3 animate-spin" />
-          <span>Finding verified semantic visual references...</span>
+          <span>Finding verified visual references...</span>
         </p>
       )}
-    </div>
+    </figure>
   );
 };
 
 export const SemanticVisualCard = AnimeIllustration;
+

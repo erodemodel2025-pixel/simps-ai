@@ -25,6 +25,20 @@ export type ConceptIllustrationTopic =
   | 'serendipity'
   | 'resilient'
   | 'benevolent'
+  | 'music'
+  | 'light'
+  | 'water'
+  | 'flight'
+  | 'food'
+  | 'animal'
+  | 'memory'
+  | 'strength'
+  | 'mind'
+  | 'peace'
+  | 'speed'
+  | 'time'
+  | 'community'
+  | 'warning'
   | 'abstract';
 
 export function resolveConceptTopic(word: string, hint = ''): ConceptIllustrationTopic {
@@ -37,7 +51,7 @@ export function resolveConceptTopic(word: string, hint = ''): ConceptIllustratio
   if (/resilien|recover.*strength|bounce back|sprout.*stone/.test(hay)) return 'resilient';
   if (/benevolen|kind-hearted|charit|philanthrop|desiring good/.test(hay)) return 'benevolent';
   if (/bibliophil|book|read|librar|literat|story|poet|author|novel|eloquent/.test(hay)) return 'books';
-  if (/polyglot|multilingual|speaks many languages|translat/.test(hay)) return 'polyglot';
+  if (/polyglot|multilingual|many languages|translat/.test(hay)) return 'polyglot';
   if (/petrichor|rain|cloud|storm|wind|aurora|sky|weather|monsoon/.test(hay)) return 'weather';
   if (/acrophob|fear of height|heights|cliff|vertigo|skyscraper/.test(hay)) return 'acrophobia';
   if (/ephemeral|brief|hour|fleeting|transient|sand|short time|short-lived/.test(hay)) return 'ephemeral';
@@ -48,10 +62,24 @@ export function resolveConceptTopic(word: string, hint = ''): ConceptIllustratio
   if (/enormous|colossal|giant|mammoth|vast|huge/.test(hay)) return 'enormous';
   if (/fragile|delicate|glass|brittle|crystal/.test(hay)) return 'fragile';
   if (/wander|roam|meander|travel|compass|path|stroll/.test(hay)) return 'wander';
+  if (/music|melod|symphon|guitar|piano|violin|song|harmon|rhythm|chorus/.test(hay)) return 'music';
+  if (/light|glow|lamp|lantern|illumin|radiant|dawn|flame|spark|sun|eclipse/.test(hay)) return 'light';
+  if (/ocean|sea|wave|river|waterfall|stream|tide|anchor|ship|boat|water/.test(hay)) return 'water';
+  if (/bird|wing|fly|soar|feather|eagle|breeze|kite/.test(hay)) return 'flight';
+  if (/fruit|apple|bread|harvest|feast|sweet|spice|food|cook|eat/.test(hay)) return 'food';
+  if (/animal|cat|dog|lion|fox|wolf|horse|deer|wildlife|mammal|creature/.test(hay)) return 'animal';
+  if (/memory|nostalg|past|diary|heirloom|remember|dream/.test(hay)) return 'memory';
+  if (/strength|strong|shield|fortress|endure|triumph|victory|persevere|power/.test(hay)) return 'strength';
+  if (/puzzle|mystery|labyrinth|paradox|clarity|focus|curious|genius|think|idea/.test(hay)) return 'mind';
+  if (/whisper|quiet|peace|tranquil|gentle|balance|rest|calm/.test(hay)) return 'peace';
+  if (/swift|fast|velocity|rush|arrow|speed|rapid|leap|quick/.test(hay)) return 'speed';
+  if (/clock|century|ancient|modern|wait|schedule|chrono|time/.test(hay)) return 'time';
+  if (/friend|empathy|kind|share|trust|community|help|generous|love/.test(hay)) return 'community';
+  if (/danger|caution|warning|obstacle|thorn|reluctant|hesitat|fear/.test(hay)) return 'warning';
   if (/photosynth|science|atom|molecul|biol|chemi|physic|lab/.test(hay)) return 'science';
-  if (/serene|calm|peaceful|forest|leaf|tree|verdant|plant|earth|flower|nature|ocean|lake/.test(hay)) return 'nature';
-  if (/arch|build|tower|bridge|temple|city|colonnade|dome|bank/.test(hay)) return 'architecture';
-  if (/happy|joy|elated|ecstatic|love|sad|nostalg|fear|emoti|sonder|euphor/.test(hay)) return 'emotions';
+  if (/serene|peaceful|forest|leaf|tree|verdant|plant|earth|flower|nature/.test(hay)) return 'nature';
+  if (/arch|build|tower|bridge|temple|city|colonnade|dome|bank|house/.test(hay)) return 'architecture';
+  if (/happy|joy|elated|ecstatic|sad|emoti|sonder|euphor/.test(hay)) return 'emotions';
   if (/etymolog|root|affix|grammar|syntax|phonetic|linguist|word|bat/.test(hay)) return 'linguistics';
   return 'abstract';
 }
@@ -200,6 +228,20 @@ export const WordConceptIllustrationSVG: React.FC<{
     serendipity: { bg: '#EEF2FF', a: '#4F46E5', b: '#FFB703', c: '#10B981' },
     resilient: { bg: '#ECFDF5', a: '#059669', b: '#64748B', c: '#FFB703' },
     benevolent: { bg: '#FFF1F2', a: '#E11D48', b: '#10B981', c: '#F59E0B' },
+    music: { bg: '#FDF4FF', a: '#9333EA', b: '#EC4899', c: '#F59E0B' },
+    light: { bg: '#FEFCE8', a: '#D97706', b: '#F59E0B', c: '#6D28D9' },
+    water: { bg: '#ECFEFF', a: '#0284C7', b: '#06B6D4', c: '#10B981' },
+    flight: { bg: '#EFF6FF', a: '#2563EB', b: '#06B6D4', c: '#FFB703' },
+    food: { bg: '#FFF7ED', a: '#EA580C', b: '#16A34A', c: '#FACC15' },
+    animal: { bg: '#FEFCE8', a: '#B45309', b: '#10B981', c: '#F59E0B' },
+    memory: { bg: '#FDF2F8', a: '#7C3AED', b: '#EC4899', c: '#F59E0B' },
+    strength: { bg: '#EFF6FF', a: '#1D4ED8', b: '#F59E0B', c: '#059669' },
+    mind: { bg: '#F5F3FF', a: '#6D28D9', b: '#0891B2', c: '#F59E0B' },
+    peace: { bg: '#ECFDF5', a: '#0D9488', b: '#38BDF8', c: '#A7F3D0' },
+    speed: { bg: '#FFF1F2', a: '#E11D48', b: '#F59E0B', c: '#2563EB' },
+    time: { bg: '#F8FAFC', a: '#334155', b: '#6D28D9', c: '#F59E0B' },
+    community: { bg: '#FFF1F2', a: '#E11D48', b: '#059669', c: '#F59E0B' },
+    warning: { bg: '#FFFBEB', a: '#D97706', b: '#475569', c: '#EF4444' },
     abstract: { bg: '#F5F3FF', a: '#6D28D9', b: '#FF5A5F', c: '#06B6D4' },
   };
   const p = palette[topic] || palette.abstract;
@@ -492,12 +534,138 @@ export const WordConceptIllustrationSVG: React.FC<{
           </g>
         )}
 
+        {topic === 'music' && (
+          <g>
+            <path d="M56 122C94 94 128 142 166 112C204 82 232 126 266 98" stroke={p.b} strokeOpacity="0.45" strokeWidth="4" strokeLinecap="round" />
+            <circle cx="118" cy="126" r="14" fill={p.a} stroke="#141933" strokeWidth="2.5" />
+            <path d="M130 124V58L206 44V112" stroke="#141933" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="194" cy="114" r="14" fill={p.b} stroke="#141933" strokeWidth="2.5" />
+            <path d="M130 74L206 60" stroke={p.c} strokeWidth="3.5" />
+          </g>
+        )}
+
+        {topic === 'light' && (
+          <g>
+            <circle cx="160" cy="88" r="46" fill="#FDE047" fillOpacity="0.35" />
+            <circle cx="160" cy="88" r="24" fill="#FACC15" stroke="#141933" strokeWidth="2.5" />
+            <path d="M160 28V48M160 128V148M100 88H120M200 88H220M118 46L132 60M188 116L202 130M202 46L188 60M132 116L118 130" stroke={p.a} strokeWidth="3.5" strokeLinecap="round" />
+          </g>
+        )}
+
+        {topic === 'water' && (
+          <g>
+            <circle cx="230" cy="50" r="16" fill="#FDE047" />
+            <path d="M40 112C70 92 100 132 130 112C160 92 190 132 220 112C250 92 268 116 284 108" stroke={p.a} strokeWidth="5" strokeLinecap="round" />
+            <path d="M40 136C70 116 100 156 130 136C160 116 190 156 220 136C250 116 268 140 284 132" stroke={p.b} strokeWidth="4" strokeLinecap="round" />
+            <path d="M132 82L160 54L188 82H132Z" fill="#FFFFFF" stroke="#141933" strokeWidth="2.5" strokeLinejoin="round" />
+            <path d="M118 86H202L190 104H130L118 86Z" fill={p.c} stroke="#141933" strokeWidth="2.5" strokeLinejoin="round" />
+          </g>
+        )}
+
+        {topic === 'flight' && (
+          <g>
+            <path d="M64 114C102 68 136 74 160 96C184 74 218 68 256 114C218 102 184 112 160 126C136 112 102 102 64 114Z" fill="#FFFFFF" stroke={p.a} strokeWidth="3" strokeLinejoin="round" />
+            <path d="M98 134H222" stroke={p.b} strokeWidth="3" strokeDasharray="6 6" strokeLinecap="round" />
+            <circle cx="222" cy="52" r="14" fill={p.c} fillOpacity="0.85" />
+          </g>
+        )}
+
+        {topic === 'food' && (
+          <g>
+            <circle cx="160" cy="102" r="40" fill={p.a} stroke="#141933" strokeWidth="2.5" />
+            <path d="M160 62C160 44 176 38 184 44" stroke="#78350F" strokeWidth="3.5" strokeLinecap="round" />
+            <path d="M162 56C182 44 198 54 192 68C178 72 168 66 162 56Z" fill={p.b} stroke="#141933" strokeWidth="2" />
+            <circle cx="144" cy="86" r="8" fill="#FFFFFF" fillOpacity="0.45" />
+          </g>
+        )}
+
+        {topic === 'animal' && (
+          <g>
+            <circle cx="160" cy="112" r="32" fill={p.a} stroke="#141933" strokeWidth="2.5" />
+            <circle cx="118" cy="74" r="13" fill={p.c} stroke="#141933" strokeWidth="2" />
+            <circle cx="144" cy="60" r="13" fill={p.c} stroke="#141933" strokeWidth="2" />
+            <circle cx="176" cy="60" r="13" fill={p.c} stroke="#141933" strokeWidth="2" />
+            <circle cx="202" cy="74" r="13" fill={p.c} stroke="#141933" strokeWidth="2" />
+          </g>
+        )}
+
+        {topic === 'memory' && (
+          <g>
+            <rect x="86" y="48" width="148" height="104" rx="14" fill="#FFFFFF" stroke={p.a} strokeWidth="2.5" />
+            <rect x="102" y="64" width="116" height="58" rx="8" fill={p.b} fillOpacity="0.22" stroke={p.b} strokeWidth="2" />
+            <path d="M108 112L144 82L172 102L194 86L212 112H108Z" fill={p.a} fillOpacity="0.6" />
+            <circle cx="192" cy="76" r="8" fill={p.c} />
+            <path d="M114 136H206" stroke="#CBD5E1" strokeWidth="4" strokeLinecap="round" />
+          </g>
+        )}
+
+        {topic === 'strength' && (
+          <g>
+            <path d="M160 32L218 54V96C218 130 192 152 160 162C128 152 102 130 102 96V54L160 32Z" fill={p.a} stroke="#141933" strokeWidth="3" strokeLinejoin="round" />
+            <path d="M160 54L172 84H202L178 102L186 130L160 112L134 130L142 102L118 84H148L160 54Z" fill={p.b} stroke="#141933" strokeWidth="2" />
+          </g>
+        )}
+
+        {topic === 'mind' && (
+          <g>
+            <circle cx="160" cy="96" r="42" fill="#FFFFFF" stroke={p.a} strokeWidth="3" />
+            <path d="M138 96C138 78 152 68 160 68C172 68 182 78 182 90C182 104 166 108 160 118" stroke={p.b} strokeWidth="3.5" strokeLinecap="round" />
+            <circle cx="160" cy="130" r="3.5" fill={p.b} />
+            <circle cx="110" cy="62" r="9" fill={p.c} />
+            <circle cx="212" cy="62" r="9" fill={p.b} />
+          </g>
+        )}
+
+        {topic === 'peace' && (
+          <g>
+            <circle cx="160" cy="96" r="44" fill={p.c} fillOpacity="0.45" stroke={p.a} strokeWidth="2.5" />
+            <path d="M96 124C132 106 188 106 224 124" stroke={p.a} strokeWidth="3" strokeLinecap="round" />
+            <path d="M120 88C136 74 154 78 160 92C166 78 184 74 200 88" stroke={p.b} strokeWidth="3.5" strokeLinecap="round" />
+          </g>
+        )}
+
+        {topic === 'speed' && (
+          <g>
+            <path d="M56 76H188M76 96H226M52 116H168" stroke={p.b} strokeWidth="4" strokeLinecap="round" />
+            <path d="M172 64L246 96L172 128L192 96Z" fill={p.a} stroke="#141933" strokeWidth="2.5" strokeLinejoin="round" />
+          </g>
+        )}
+
+        {topic === 'time' && (
+          <g>
+            <circle cx="160" cy="96" r="48" fill="#FFFFFF" stroke={p.a} strokeWidth="3.5" />
+            <circle cx="160" cy="96" r="6" fill={p.b} />
+            <path d="M160 96V64M160 96L186 110" stroke={p.b} strokeWidth="4" strokeLinecap="round" />
+            <circle cx="160" cy="54" r="3" fill={p.c} />
+            <circle cx="160" cy="138" r="3" fill={p.c} />
+          </g>
+        )}
+
+        {topic === 'community' && (
+          <g>
+            <circle cx="122" cy="78" r="18" fill={p.c} stroke="#141933" strokeWidth="2.5" />
+            <circle cx="198" cy="78" r="18" fill={p.b} stroke="#141933" strokeWidth="2.5" />
+            <path d="M94 140C94 114 150 114 150 140" fill={p.c} stroke="#141933" strokeWidth="2.5" />
+            <path d="M170 140C170 114 226 114 226 140" fill={p.b} stroke="#141933" strokeWidth="2.5" />
+            <path d="M148 64C148 56 158 52 160 60C162 52 172 56 172 64C172 74 160 82 160 82C160 82 148 74 148 64Z" fill={p.a} />
+          </g>
+        )}
+
+        {topic === 'warning' && (
+          <g>
+            <path d="M160 36L228 148H92L160 36Z" fill="#FEF3C7" stroke={p.a} strokeWidth="3.5" strokeLinejoin="round" />
+            <path d="M160 76V112" stroke="#141933" strokeWidth="5" strokeLinecap="round" />
+            <circle cx="160" cy="128" r="4.5" fill="#141933" />
+          </g>
+        )}
+
         {topic === 'abstract' && (
           <g>
-            <rect x="96" y="52" width="128" height="80" rx="18" fill="#FFFFFF" stroke={p.a} strokeWidth="2.5" />
-            <circle cx="134" cy="92" r="18" fill={p.b} fillOpacity="0.85" />
-            <polygon points="186,70 206,110 166,110" fill={p.c} />
-            <path d="M116 42L120 50L128 54L120 58L116 66L112 58L104 54L112 50Z" fill="#FFB703" />
+            <ellipse cx="160" cy="96" rx="68" ry="30" transform="rotate(-18 160 96)" stroke={p.a} strokeOpacity="0.45" strokeWidth="2.5" strokeDasharray="6 4" />
+            <ellipse cx="160" cy="96" rx="68" ry="30" transform="rotate(18 160 96)" stroke={p.c} strokeOpacity="0.55" strokeWidth="2.5" />
+            <polygon points="160,48 202,96 160,144 118,96" fill="#FFFFFF" stroke={p.a} strokeWidth="3" strokeLinejoin="round" />
+            <circle cx="160" cy="96" r="16" fill={p.b} fillOpacity="0.85" />
+            <path d="M114 44L118 52L126 56L118 60L114 68L110 60L102 56L110 52Z" fill="#FFB703" />
           </g>
         )}
       </svg>

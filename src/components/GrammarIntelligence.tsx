@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, CheckCircle2, Loader2, Sparkles, Volume2, XCircle
 import { GRAMMAR_CURRICULUM, type GrammarLessonItem } from '../data/grammarCurriculum';
 import { correctGrammarApi } from '../lib/api';
 import { playSoundCue } from '../lib/soundFeedback';
-import { isSpeechSupported, speakText } from '../lib/speech';
+import { isSpeechSupported, playAudioOrSpeak } from '../lib/speech';
 import type { GrammarCorrectionMode, GrammarCorrectionResult, StudentLevel } from '../shared/types';
 import { AnimeEnvironmentLayer, SimpsEmptyState, SimpsLoadingState } from './AnimeEnvironments';
 import { MascotTeachingPanel } from './AnimeMascotSystem';
@@ -12,6 +12,7 @@ interface GrammarIntelligenceProps {
   level: StudentLevel;
   completedTopics: string[];
   onCompleteTopic: (topicId: string) => void;
+  onRecordMistake?: (topicLabel: string) => void;
 }
 
 const SAMPLE_CORRECTIONS = [
@@ -24,6 +25,7 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
   level,
   completedTopics,
   onCompleteTopic,
+  onRecordMistake,
 }) => {
   const [activeTab, setActiveTab] = useState<'corrector' | 'lab'>('corrector');
 
@@ -37,10 +39,16 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
   // Grammar Lab state
   const [sectionFilter, setSectionFilter] = useState<GrammarLessonItem['section']>('tenses');
   const filteredLessons = GRAMMAR_CURRICULUM.filter((l) => l.section === sectionFilter);
-  const [selectedLessonId, setSelectedLessonId] = useState<string>(GRAMMAR_CURRICULUM[6].id);
+  const [selectedLessonId, setSelectedLessonId] = useState<string>('simple-present');
   const activeLesson =
     GRAMMAR_CURRICULUM.find((l) => l.id === selectedLessonId) || filteredLessons[0];
-  const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number | null>>({});
+
+  const lessonQuestions = activeLesson?.practiceQuestions?.length
+    ? activeLesson.practiceQuestions
+    : activeLesson
+      ? [activeLesson.exercise]
+      : [];
 
   const handleCorrect = async (textToCheck = inputText, selectedMode = mode) => {
     const cleaned = textToCheck.trim();
@@ -54,6 +62,9 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
     try {
       const data = await correctGrammarApi(cleaned, selectedMode, level);
       setCorrection(data);
+      if (data.hasErrors && data.errors.length > 0 && onRecordMistake) {
+        data.errors.slice(0, 3).forEach((e) => onRecordMistake(e.category || 'Grammar'));
+      }
       playSoundCue('success');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to check grammar right now.');
@@ -69,17 +80,19 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
     const first = GRAMMAR_CURRICULUM.find((l) => l.section === sec);
     if (first) {
       setSelectedLessonId(first.id);
-      setSelectedAnswer(null);
+      setSelectedAnswers({});
     }
   };
 
-  const handleSelectExerciseAnswer = (idx: number) => {
-    setSelectedAnswer(idx);
-    if (activeLesson && idx === activeLesson.exercise.correctIndex) {
+  const handleSelectExerciseAnswer = (qIndex: number, optIdx: number, correctIdx: number) => {
+    setSelectedAnswers((prev) => ({ ...prev, [qIndex]: optIdx }));
+    if (!activeLesson) return;
+    if (optIdx === correctIdx) {
       playSoundCue('complete');
       onCompleteTopic(activeLesson.id);
     } else {
       playSoundCue('error');
+      onRecordMistake?.(activeLesson.title);
     }
   };
 
@@ -272,7 +285,7 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
                       {isSpeechSupported() && (
                         <button
                           type="button"
-                          onClick={() => speakText(correction.corrected, { rate: 'normal' })}
+                          onClick={() => void playAudioOrSpeak(correction.corrected, undefined, { rate: 'normal' })}
                           className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--cat-speaking)] hover:underline"
                         >
                           <Volume2 className="h-3.5 w-3.5" />
@@ -366,6 +379,7 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
                     { id: 'sentence', label: 'Sentence Rules' },
                     { id: 'tenses', label: 'All 12 Tenses' },
                     { id: 'advanced', label: 'Advanced' },
+                    { id: 'vocabulary', label: 'Idioms & Vocab' },
                   ] as { id: GrammarLessonItem['section']; label: string }[]
                 ).map((sec) => (
                   <button
@@ -394,7 +408,7 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
                       onClick={() => {
                         playSoundCue('tap');
                         setSelectedLessonId(lesson.id);
-                        setSelectedAnswer(null);
+                        setSelectedAnswers({});
                       }}
                       className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-medium transition-colors ${
                         active
@@ -421,10 +435,17 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
                 <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
                   {activeLesson.title}
                 </h2>
+                {activeLesson.simpleDefinition && (
+                  <p className="mt-2 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)]">
+                    <strong className="text-[var(--accent-primary)] dark:text-[#C4B5FD]">Simple Definition: </strong>
+                    {activeLesson.simpleDefinition}
+                  </p>
+                )}
               </div>
 
               {activeLesson.formula && (
                 <div className="rounded-2xl bg-[#141933] dark:bg-[#0B0E1A] border border-[#252D4B] px-5 py-3.5 text-xs sm:text-sm font-mono text-[#FCD34D]">
+                  <span className="block text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Formula / Pattern</span>
                   {activeLesson.formula}
                 </div>
               )}
@@ -467,7 +488,7 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
 
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2.5">
-                  Examples
+                  Examples (Listen &amp; Read)
                 </h3>
                 <ul className="divide-y divide-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
                   {activeLesson.examples.map((ex, i) => (
@@ -476,11 +497,12 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
                       {isSpeechSupported() && (
                         <button
                           type="button"
-                          onClick={() => speakText(ex, { rate: 'normal' })}
+                          onClick={() => void playAudioOrSpeak(ex, undefined, { rate: 'normal' })}
                           aria-label={`Hear example ${i + 1}`}
-                          className="text-[var(--cat-speaking)] hover:opacity-80 shrink-0"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-xs font-semibold text-[var(--cat-speaking)] hover:border-[var(--accent-primary)] shrink-0"
                         >
                           <Volume2 className="h-3.5 w-3.5" />
+                          <span>Hear</span>
                         </button>
                       )}
                     </li>
@@ -499,58 +521,81 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
                 <p className="text-xs text-[var(--text-secondary)]">{activeLesson.commonMistake.reason}</p>
               </div>
 
-              {/* Interactive Exercise */}
-              <div className="border-t border-[var(--border-subtle)] pt-5 space-y-3">
-                <div className="flex items-center gap-2">
-                  <BookOpen className="h-4 w-4 text-[var(--accent-primary)]" />
-                  <h3 className="text-sm font-bold text-[var(--text-primary)]">Quick Practice Check</h3>
+              {activeLesson.realWorldApplication && (
+                <div className="rounded-2xl border border-[#0891B2]/30 bg-[#0891B2]/10 p-4 text-sm space-y-1">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#0E7490] dark:text-[#67E8F9]">
+                    Real-World Application
+                  </p>
+                  <p className="text-sm text-[var(--text-primary)]">{activeLesson.realWorldApplication}</p>
                 </div>
-                <p className="text-sm font-medium text-[var(--text-primary)]">
-                  {activeLesson.exercise.question}
-                </p>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {activeLesson.exercise.options.map((opt, idx) => {
-                    const isPicked = selectedAnswer === idx;
-                    const isCorrect = idx === activeLesson.exercise.correctIndex;
-                    const showOutcome = selectedAnswer !== null;
+              )}
 
-                    let btnClass =
-                      'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]';
-                    if (showOutcome && isCorrect) {
-                      btnClass = 'border-[#10B981] bg-[#10B981]/15 text-[#047857] dark:text-[#6EE7B7] font-semibold';
-                    } else if (showOutcome && isPicked && !isCorrect) {
-                      btnClass = 'border-rose-400 bg-rose-500/12 text-rose-700 dark:text-rose-200';
-                    }
-
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => handleSelectExerciseAnswer(idx)}
-                        className={`flex items-center justify-between rounded-xl border px-4 py-2.5 text-left text-sm transition-colors ${btnClass}`}
-                      >
-                        <span>{opt}</span>
-                        {showOutcome && isCorrect && <CheckCircle2 className="h-4 w-4 shrink-0" />}
-                        {showOutcome && isPicked && !isCorrect && (
-                          <XCircle className="h-4 w-4 shrink-0" />
-                        )}
-                      </button>
-                    );
-                  })}
+              {/* Multiple Interactive Practice Questions */}
+              <div className="border-t border-[var(--border-subtle)] pt-5 space-y-5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-[var(--accent-primary)]" />
+                    <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                      Topic Practice Questions ({lessonQuestions.length})
+                    </h3>
+                  </div>
                 </div>
-                {selectedAnswer !== null && (
-                  <MascotTeachingPanel
-                    character="grammar_guardian"
-                    animationState={selectedAnswer === activeLesson.exercise.correctIndex ? 'celebrate' : 'encourage'}
-                    compact
-                    headline={
-                      selectedAnswer === activeLesson.exercise.correctIndex
-                        ? 'Great catch!'
-                        : 'Let us look closely'
-                    }
-                    message={activeLesson.exercise.explanation}
-                  />
-                )}
+
+                {lessonQuestions.map((qItem, qIdx) => {
+                  const picked = selectedAnswers[qIdx] ?? null;
+                  return (
+                    <div
+                      key={`${activeLesson.id}-q-${qIdx}`}
+                      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 p-4 space-y-3"
+                    >
+                      <p className="text-sm font-medium text-[var(--text-primary)]">
+                        <span className="font-mono text-xs font-bold text-[var(--accent-primary)] dark:text-[#C4B5FD] mr-1.5">
+                          Q{qIdx + 1}.
+                        </span>
+                        {qItem.question}
+                      </p>
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        {qItem.options.map((opt, idx) => {
+                          const isPicked = picked === idx;
+                          const isCorrect = idx === qItem.correctIndex;
+                          const showOutcome = picked !== null;
+
+                          let btnClass =
+                            'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]';
+                          if (showOutcome && isCorrect) {
+                            btnClass = 'border-[#10B981] bg-[#10B981]/15 text-[#047857] dark:text-[#6EE7B7] font-semibold';
+                          } else if (showOutcome && isPicked && !isCorrect) {
+                            btnClass = 'border-rose-400 bg-rose-500/12 text-rose-700 dark:text-rose-200';
+                          }
+
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => handleSelectExerciseAnswer(qIdx, idx, qItem.correctIndex)}
+                              className={`flex items-center justify-between rounded-xl border px-4 py-2.5 text-left text-sm transition-colors ${btnClass}`}
+                            >
+                              <span>{opt}</span>
+                              {showOutcome && isCorrect && <CheckCircle2 className="h-4 w-4 shrink-0" />}
+                              {showOutcome && isPicked && !isCorrect && (
+                                <XCircle className="h-4 w-4 shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {picked !== null && (
+                        <MascotTeachingPanel
+                          character="grammar_guardian"
+                          animationState={picked === qItem.correctIndex ? 'celebrate' : 'encourage'}
+                          compact
+                          headline={picked === qItem.correctIndex ? 'Great catch!' : 'Let us look closely'}
+                          message={qItem.explanation}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </article>
           </div>

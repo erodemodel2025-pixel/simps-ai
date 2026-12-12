@@ -1,5 +1,5 @@
 import React from 'react';
-import { SlidersHorizontal, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, SlidersHorizontal, Volume2, VolumeX, X } from 'lucide-react';
 import type {
   AccentPreference,
   AnimationIntensity,
@@ -17,18 +17,65 @@ interface PersonalizationDrawerProps {
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
 }
 
-const THEME_OPTIONS: { id: ThemeMode; label: string; desc: string; swatch: string }[] = [
-  { id: 'light', label: 'Warm Cream', desc: 'Sunlit Sakura Academy paper feel', swatch: '#FFFDF7' },
-  { id: 'dark', label: 'Midnight', desc: 'Calm indigo night study environment', swatch: '#0F1221' },
-  { id: 'anime', label: 'Anime Twilight', desc: 'Rich twilight violet academy glow', swatch: '#1B1838' },
-  { id: 'minimal', label: 'Minimal Focus', desc: 'Distraction-free ultra crisp reading', swatch: '#FAFAF9' },
+const THEME_SYSTEMS: {
+  id: ThemeMode;
+  label: string;
+  tagline: string;
+  desc: string;
+  previewBg: string;
+  previewSurface: string;
+  previewBorder: string;
+  previewText: string;
+  previewAccent: string;
+  previewFontClass: string;
+  previewRadiusClass: string;
+}[] = [
+  {
+    id: 'oxford',
+    label: 'Oxford Editorial',
+    tagline: 'Ivory · Fraunces Optical Serif · Editorial Rules',
+    desc: 'Warm manuscript paper, sculptural Fraunces serif headwords, and refined purple editorial accents.',
+    previewBg: '#FAF7F0',
+    previewSurface: '#FFFDF9',
+    previewBorder: '#DFD6C5',
+    previewText: '#191615',
+    previewAccent: '#5B21B6',
+    previewFontClass: 'font-editorial font-bold',
+    previewRadiusClass: 'rounded-md',
+  },
+  {
+    id: 'neon',
+    label: 'Neon Intelligence',
+    tagline: 'Obsidian · Syne Geometric Display · Electric Violet',
+    desc: 'Deep charcoal dark surfaces, wide architectural Syne headlines, and precision audio styling.',
+    previewBg: '#0B0D14',
+    previewSurface: '#131725',
+    previewBorder: '#242B45',
+    previewText: '#F3F5FD',
+    previewAccent: '#8B5CF6',
+    previewFontClass: 'font-syne font-extrabold',
+    previewRadiusClass: 'rounded-lg',
+  },
+  {
+    id: 'swiss',
+    label: 'Swiss Minimal',
+    tagline: 'Pure White · Bricolage Grotesque · Hairline Grid',
+    desc: 'Clean white canvas, expressive Bricolage Grotesque typography, and crisp tabular alignment.',
+    previewBg: '#FFFFFF',
+    previewSurface: '#F4F4F5',
+    previewBorder: '#D4D4D8',
+    previewText: '#09090B',
+    previewAccent: '#4338CA',
+    previewFontClass: 'font-bricolage font-extrabold tracking-tight',
+    previewRadiusClass: 'rounded-xs',
+  },
 ];
 
 const ACCENT_OPTIONS: { id: AccentPreference; label: string; hex: string }[] = [
   { id: 'violet', label: 'Violet', hex: '#6D28D9' },
-  { id: 'coral', label: 'Coral', hex: '#FF5A5F' },
-  { id: 'cyan', label: 'Cyan', hex: '#0891B2' },
-  { id: 'pink', label: 'Pink', hex: '#DB2777' },
+  { id: 'coral', label: 'Coral', hex: '#DC2626' },
+  { id: 'cyan', label: 'Teal / Cyan', hex: '#0891B2' },
+  { id: 'pink', label: 'Rose', hex: '#DB2777' },
 ];
 
 export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
@@ -41,34 +88,40 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="SIMPS AI Visual & Reading Preferences"
+      aria-label="SIMPS AI Theme and Reading Settings"
     >
       <div className="h-full w-full max-w-md overflow-y-auto border-l border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 text-[var(--text-primary)] shadow-2xl space-y-7">
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
           <div className="flex items-center gap-2.5">
             <SlidersHorizontal className="h-4 w-4 text-[var(--accent-primary)]" />
-            <h2 className="font-display text-lg font-bold">Universe Preferences</h2>
+            <h2 className="font-display text-lg font-bold">Theme &amp; Platform Settings</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close preferences"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]"
+            aria-label="Close settings"
+            className="theme-control inline-flex h-9 w-9 items-center justify-center border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* 1. Theme Selector */}
+        {/* 1. Three Design Systems with Live Visual Preview */}
         <section className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-            Atmosphere Theme
-          </h3>
-          <div className="grid grid-cols-2 gap-2.5">
-            {THEME_OPTIONS.map((opt) => {
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              Design System Theme
+            </h3>
+            <span className="text-[11px] font-medium text-[var(--text-muted)]">
+              Instant live switching
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {THEME_SYSTEMS.map((opt) => {
               const active = prefs.theme === opt.id;
               return (
                 <button
@@ -78,20 +131,63 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
                     playSoundCue('tap');
                     onUpdatePrefs({ theme: opt.id });
                   }}
-                  className={`rounded-2xl border p-3 text-left transition-all ${
+                  aria-pressed={active}
+                  className={`theme-control w-full border p-3.5 text-left transition-all ${
                     active
-                      ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
+                      ? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/20 bg-[var(--accent-soft)]'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] hover:border-[var(--accent-primary)]'
                   }`}
                 >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="h-4 w-4 rounded-full border border-slate-400/40 shrink-0"
-                      style={{ backgroundColor: opt.swatch }}
-                    />
-                    <span className="font-display text-sm font-bold">{opt.label}</span>
+                  {/* Live Miniature UI Card Preview */}
+                  <div
+                    className={`mb-3 border p-3 ${opt.previewRadiusClass}`}
+                    style={{
+                      backgroundColor: opt.previewBg,
+                      borderColor: opt.previewBorder,
+                      color: opt.previewText,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className={`text-base leading-none ${opt.previewFontClass}`}>
+                          eloquent
+                        </div>
+                        <div className="mt-1 font-mono text-[10px] opacity-75">
+                          /ˈɛləkwənt/ · adjective
+                        </div>
+                      </div>
+                      <span
+                        className={`inline-flex h-6 items-center px-2 text-[10px] font-bold text-white ${opt.previewRadiusClass}`}
+                        style={{ backgroundColor: opt.previewAccent }}
+                      >
+                        {opt.id === 'neon' ? 'Audio HD' : 'Listen'}
+                      </span>
+                    </div>
+                    <div
+                      className="mt-2 border-t pt-1.5 text-[10px] leading-snug opacity-85"
+                      style={{ borderColor: opt.previewBorder }}
+                    >
+                      Fluent or persuasive in speaking and writing.
+                    </div>
                   </div>
-                  <p className="mt-1 text-[11px] text-[var(--text-muted)] leading-snug">
+
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-display text-sm font-bold flex items-center gap-2">
+                        <span>{opt.label}</span>
+                        {active && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)]">
+                            <Check className="h-3 w-3" />
+                            <span>Selected</span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] font-semibold text-[var(--accent-primary)] mt-0.5">
+                        {opt.tagline}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)] leading-relaxed">
                     {opt.desc}
                   </p>
                 </button>
@@ -100,7 +196,7 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
           </div>
         </section>
 
-        {/* 2. Accent Color */}
+        {/* 2. Accent Highlight */}
         <section className="space-y-2.5">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Accent Highlight
@@ -116,7 +212,7 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
                     playSoundCue('tap');
                     onUpdatePrefs({ accentPreference: acc.id });
                   }}
-                  className={`rounded-xl border px-2.5 py-2 text-xs font-semibold flex flex-col items-center gap-1.5 transition-colors ${
+                  className={`rounded-xl border px-2 py-2 text-xs font-semibold flex flex-col items-center gap-1.5 transition-colors ${
                     active
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]'
@@ -133,12 +229,12 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
         {/* 3. Mascot Companions */}
         <section className="space-y-2.5">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-            Anime Companions
+            Studio Mascots
           </h3>
           <div className="grid grid-cols-3 gap-2">
             {(
               [
-                { id: 'full', label: 'Full Guides' },
+                { id: 'full', label: 'Full' },
                 { id: 'compact', label: 'Compact' },
                 { id: 'hidden', label: 'Hidden' },
               ] as { id: MascotVisibility; label: string }[]
@@ -151,7 +247,7 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
                   onUpdatePrefs({ mascotVisibility: m.id });
                 }}
                 className={`rounded-xl border py-2 text-xs font-semibold transition-colors ${
-                  (prefs.mascotVisibility || 'full') === m.id
+                  (prefs.mascotVisibility || 'compact') === m.id
                     ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]'
                 }`}
@@ -162,10 +258,10 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
           </div>
         </section>
 
-        {/* 4. Animation Intensity */}
+        {/* 4. Motion Intensity */}
         <section className="space-y-2.5">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-            Motion &amp; Particles
+            Motion &amp; Transitions
           </h3>
           <div className="grid grid-cols-3 gap-2">
             {(
@@ -220,15 +316,15 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
           </div>
         </section>
 
-        {/* 6. Sound Effects & Volume */}
+        {/* 6. Sound Effects */}
         <section className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Subtle Interface Chimes
+                Interface Chimes
               </h3>
               <p className="text-[11px] text-[var(--text-muted)]">
-                Optional gentle acoustic feedback on taps &amp; milestones
+                Optional gentle acoustic feedback on clicks
               </p>
             </div>
             <button

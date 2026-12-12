@@ -9,6 +9,7 @@ import type {
   StudentLevel,
   ThemeMode,
   UserPreferences,
+  VocabularyCollection,
 } from '../shared/types';
 
 const PREFS_KEY = 'simps_ai_preferences_v1';
@@ -26,10 +27,27 @@ export const DEFAULT_LEARNING_PROFILE: LearningProfile = {
   trackingEnabled: true,
 };
 
+export const DEFAULT_COLLECTIONS: VocabularyCollection[] = [
+  {
+    id: 'col_academic',
+    name: 'Academic & Exams',
+    description: 'High-impact essays, IELTS/TOEFL & analytical vocabulary',
+    color: '#6D28D9',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'col_daily',
+    name: 'Daily Conversation',
+    description: 'Natural phrases & everyday English–Tamil pairs',
+    color: '#0891B2',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+];
+
 const DEFAULT_PREFERENCES: UserPreferences = {
   level: 'intermediate',
-  theme: 'light',
-  mascotVisibility: 'full',
+  theme: 'oxford',
+  mascotVisibility: 'compact',
   animationIntensity: 'rich',
   fontScale: 'standard',
   accentPreference: 'violet',
@@ -39,16 +57,34 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   grammarTopicsCompleted: [],
   readingCompleted: 0,
   searchHistory: [],
+  searchCounts: {},
+  grammarMistakeAreas: {},
+  quizHistory: [],
+  pronunciationHistory: [],
+  personalPronunciationWords: [],
   learningProfile: DEFAULT_LEARNING_PROFILE,
   savedReviewCards: [],
+  vocabularyCollections: DEFAULT_COLLECTIONS,
   pronunciationSessionsCompleted: 0,
 };
 
-const VALID_THEMES: ThemeMode[] = ['light', 'dark', 'anime', 'minimal'];
 const VALID_MASCOT: MascotVisibility[] = ['full', 'compact', 'hidden'];
 const VALID_ANIMATION: AnimationIntensity[] = ['rich', 'reduced', 'off'];
 const VALID_FONTS: FontScale[] = ['compact', 'standard', 'large'];
 const VALID_ACCENTS: AccentPreference[] = ['violet', 'coral', 'cyan', 'pink'];
+
+/**
+ * Safely migrates any legacy theme mode ('light', 'dark', 'anime', 'minimal')
+ * to the 3 cohesive design systems ('oxford', 'neon', 'swiss').
+ */
+export function normalizeThemeMode(rawTheme: unknown): ThemeMode {
+  if (rawTheme === 'oxford' || rawTheme === 'neon' || rawTheme === 'swiss') {
+    return rawTheme;
+  }
+  if (rawTheme === 'dark' || rawTheme === 'anime') return 'neon';
+  if (rawTheme === 'minimal') return 'swiss';
+  return 'oxford';
+}
 
 export function loadPreferences(): UserPreferences {
   try {
@@ -57,7 +93,7 @@ export function loadPreferences(): UserPreferences {
       const prefersDark =
         typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-      return { ...DEFAULT_PREFERENCES, theme: prefersDark ? 'dark' : 'light' };
+      return { ...DEFAULT_PREFERENCES, theme: prefersDark ? 'neon' : 'oxford' };
     }
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
     const normalizedProfile: LearningProfile = {
@@ -78,12 +114,10 @@ export function loadPreferences(): UserPreferences {
     return {
       ...DEFAULT_PREFERENCES,
       ...parsed,
-      theme: VALID_THEMES.includes(parsed.theme as ThemeMode)
-        ? (parsed.theme as ThemeMode)
-        : 'light',
+      theme: normalizeThemeMode(parsed.theme),
       mascotVisibility: VALID_MASCOT.includes(parsed.mascotVisibility as MascotVisibility)
         ? (parsed.mascotVisibility as MascotVisibility)
-        : 'full',
+        : 'compact',
       animationIntensity: VALID_ANIMATION.includes(parsed.animationIntensity as AnimationIntensity)
         ? (parsed.animationIntensity as AnimationIntensity)
         : 'rich',
@@ -103,8 +137,25 @@ export function loadPreferences(): UserPreferences {
         ? parsed.grammarTopicsCompleted
         : [],
       searchHistory: Array.isArray(parsed.searchHistory) ? parsed.searchHistory : [],
+      searchCounts:
+        parsed.searchCounts && typeof parsed.searchCounts === 'object' ? parsed.searchCounts : {},
+      grammarMistakeAreas:
+        parsed.grammarMistakeAreas && typeof parsed.grammarMistakeAreas === 'object'
+          ? parsed.grammarMistakeAreas
+          : {},
+      quizHistory: Array.isArray(parsed.quizHistory) ? parsed.quizHistory : [],
+      pronunciationHistory: Array.isArray(parsed.pronunciationHistory)
+        ? parsed.pronunciationHistory
+        : [],
+      personalPronunciationWords: Array.isArray(parsed.personalPronunciationWords)
+        ? parsed.personalPronunciationWords
+        : [],
       learningProfile: normalizedProfile,
       savedReviewCards: Array.isArray(parsed.savedReviewCards) ? parsed.savedReviewCards : [],
+      vocabularyCollections:
+        Array.isArray(parsed.vocabularyCollections) && parsed.vocabularyCollections.length > 0
+          ? parsed.vocabularyCollections
+          : DEFAULT_COLLECTIONS,
       pronunciationSessionsCompleted:
         typeof parsed.pronunciationSessionsCompleted === 'number'
           ? parsed.pronunciationSessionsCompleted
@@ -123,11 +174,28 @@ export function savePreferences(prefs: UserPreferences): void {
   }
 }
 
-const ACCENT_HEX_MAP: Record<AccentPreference, { primary: string; soft: string; softDark: string }> = {
-  violet: { primary: '#6D28D9', soft: '#EDE9FE', softDark: 'rgba(109, 40, 217, 0.24)' },
-  coral: { primary: '#FF5A5F', soft: '#FFE4E6', softDark: 'rgba(255, 90, 95, 0.22)' },
-  cyan: { primary: '#0891B2', soft: '#CFFAFE', softDark: 'rgba(6, 182, 212, 0.22)' },
-  pink: { primary: '#DB2777', soft: '#FCE7F3', softDark: 'rgba(236, 72, 153, 0.22)' },
+const ACCENT_HEX_MAP: Record<
+  ThemeMode,
+  Record<AccentPreference, { primary: string; soft: string }>
+> = {
+  oxford: {
+    violet: { primary: '#5B21B6', soft: '#EDE9FE' },
+    coral: { primary: '#B91C1C', soft: '#FEE2E2' },
+    cyan: { primary: '#0F766E', soft: '#CCFBF1' },
+    pink: { primary: '#9D174D', soft: '#FCE7F3' },
+  },
+  neon: {
+    violet: { primary: '#8B5CF6', soft: 'rgba(139, 92, 246, 0.22)' },
+    coral: { primary: '#F43F5E', soft: 'rgba(244, 63, 94, 0.22)' },
+    cyan: { primary: '#22D3EE', soft: 'rgba(34, 211, 238, 0.2)' },
+    pink: { primary: '#EC4899', soft: 'rgba(236, 72, 153, 0.22)' },
+  },
+  swiss: {
+    violet: { primary: '#4F46E5', soft: '#EEF2FF' },
+    coral: { primary: '#DC2626', soft: '#FEF2F2' },
+    cyan: { primary: '#0284C7', soft: '#E0F2FE' },
+    pink: { primary: '#BE185D', soft: '#FDF2F8' },
+  },
 };
 
 export function applyThemeClass(
@@ -139,15 +207,25 @@ export function applyThemeClass(
   }
 ): void {
   if (typeof document === 'undefined') return;
+  const resolvedTheme = normalizeThemeMode(theme);
   const root = document.documentElement;
-  root.classList.remove('dark', 'theme-anime', 'theme-minimal', 'motion-reduced', 'motion-off', 'font-scale-compact', 'font-scale-large');
+  root.classList.remove(
+    'dark',
+    'theme-oxford',
+    'theme-neon',
+    'theme-swiss',
+    'theme-anime',
+    'theme-minimal',
+    'motion-reduced',
+    'motion-off',
+    'font-scale-compact',
+    'font-scale-large'
+  );
 
-  if (theme === 'dark') {
+  root.setAttribute('data-theme', resolvedTheme);
+  root.classList.add(`theme-${resolvedTheme}`);
+  if (resolvedTheme === 'neon') {
     root.classList.add('dark');
-  } else if (theme === 'anime') {
-    root.classList.add('dark', 'theme-anime');
-  } else if (theme === 'minimal') {
-    root.classList.add('theme-minimal');
   }
 
   if (options?.animationIntensity === 'reduced') {
@@ -162,12 +240,10 @@ export function applyThemeClass(
     root.classList.add('font-scale-large');
   }
 
-  const accent = ACCENT_HEX_MAP[options?.accentPreference || 'violet'] || ACCENT_HEX_MAP.violet;
+  const accentKey = options?.accentPreference || 'violet';
+  const accent = ACCENT_HEX_MAP[resolvedTheme][accentKey] || ACCENT_HEX_MAP[resolvedTheme].violet;
   root.style.setProperty('--accent-primary', accent.primary);
-  root.style.setProperty(
-    '--accent-soft',
-    theme === 'dark' || theme === 'anime' ? accent.softDark : accent.soft
-  );
+  root.style.setProperty('--accent-soft', accent.soft);
 }
 
 export function clearAllResearchData(): void {
@@ -186,7 +262,10 @@ export function clearAllResearchData(): void {
 export const SPACED_INTERVALS_DAYS = [1, 3, 7, 14, 30] as const;
 
 export function scheduleNextReview(
-  existing: Pick<SpacedReviewCard, 'word' | 'partOfSpeech' | 'englishMeaning' | 'tamilMeaning' | 'ipa' | 'intervalDays' | 'reviewCount'>,
+  existing: Pick<
+    SpacedReviewCard,
+    'word' | 'partOfSpeech' | 'englishMeaning' | 'tamilMeaning' | 'ipa' | 'intervalDays' | 'reviewCount' | 'collectionIds' | 'personalNotes' | 'exampleSentence' | 'category' | 'dateSaved' | 'pronunciation'
+  >,
   difficultyFeedback: 'easy' | 'moderate' | 'challenging',
   confidence: 1 | 2 | 3 | 4 | 5,
   now = new Date()
@@ -212,6 +291,12 @@ export function scheduleNextReview(
     englishMeaning: existing.englishMeaning,
     tamilMeaning: existing.tamilMeaning,
     ipa: existing.ipa,
+    exampleSentence: existing.exampleSentence,
+    pronunciation: existing.pronunciation,
+    category: existing.category,
+    collectionIds: existing.collectionIds,
+    dateSaved: existing.dateSaved,
+    personalNotes: existing.personalNotes,
     lastReviewedAt: now.toISOString(),
     nextReviewAt: nextDate.toISOString(),
     intervalDays: nextDays,
@@ -252,4 +337,42 @@ export function formatLevelLabel(level: StudentLevel): string {
     advanced: 'Advanced',
   };
   return labels[level];
+}
+
+export function exportPersonalDictionaryJson(cards: SpacedReviewCard[]): string {
+  return JSON.stringify(cards, null, 2);
+}
+
+export function exportPersonalDictionaryCsv(cards: SpacedReviewCard[]): string {
+  const header = [
+    'Word',
+    'Part of Speech',
+    'Pronunciation / IPA',
+    'English Meaning',
+    'Tamil Meaning',
+    'Example Sentence',
+    'Category',
+    'Collections',
+    'Date Saved',
+    'Personal Notes',
+  ];
+  const escapeCsv = (val: string | undefined): string => {
+    const clean = (val || '').replace(/\r?\n/g, ' ').replace(/"/g, '""');
+    return `"${clean}"`;
+  };
+  const rows = cards.map((card) =>
+    [
+      escapeCsv(card.word),
+      escapeCsv(card.partOfSpeech),
+      escapeCsv(card.pronunciation || card.ipa),
+      escapeCsv(card.englishMeaning),
+      escapeCsv(card.tamilMeaning),
+      escapeCsv(card.exampleSentence),
+      escapeCsv(card.category),
+      escapeCsv((card.collectionIds || []).join('; ')),
+      escapeCsv(card.dateSaved || card.lastReviewedAt),
+      escapeCsv(card.personalNotes),
+    ].join(',')
+  );
+  return [header.join(','), ...rows].join('\n');
 }

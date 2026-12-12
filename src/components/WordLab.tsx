@@ -1,8 +1,17 @@
 import React from 'react';
-import type { StudentLevel } from '../shared/types';
+import type {
+  PronunciationHistoryItem,
+  QuizResultSummary,
+  SpacedReviewCard,
+  StudentLevel,
+  VocabularyCollection,
+} from '../shared/types';
 import { playSoundCue } from '../lib/soundFeedback';
 import { CreativeWritingStudio } from './CreativeWritingStudio';
 import { GrammarIntelligence } from './GrammarIntelligence';
+import { PersonalDictionary } from './PersonalDictionary';
+import { PronunciationTrainer } from './PronunciationTrainer';
+import { QuizEngine } from './QuizEngine';
 import { ReadingStudio } from './ReadingStudio';
 import { SentenceBuilder } from './SentenceBuilder';
 import { SVODecoder } from './SVODecoder';
@@ -15,12 +24,15 @@ export type LabToolId =
   | 'curations'
   | 'compare'
   | 'connections'
+  | 'dictionary'
   | 'svo'
   | 'grammar'
-  | 'reading'
   | 'builder'
+  | 'quiz'
+  | 'reading'
   | 'writing'
-  | 'trainer';
+  | 'trainer'
+  | 'pronunciation';
 
 type LabGroupId = 'discovery' | 'grammar' | 'reading';
 
@@ -34,6 +46,38 @@ interface WordLabProps {
   onReadingCompleted: () => void;
   onOpenWordExplorer: (word: string) => void;
   onOpenReverse?: () => void;
+  savedReviewCards: SpacedReviewCard[];
+  onSaveToDictionary: (card: {
+    word: string;
+    partOfSpeech: string;
+    englishMeaning: string;
+    tamilMeaning: string;
+    ipa: string;
+    exampleSentence?: string;
+    category?: string;
+  }) => void;
+  onUpdateDictionaryNote: (word: string, notes: string) => void;
+  onRemoveDictionaryWord: (word: string) => void;
+  onReviewFeedback: (
+    word: string,
+    difficultyFeedback: 'easy' | 'moderate' | 'challenging',
+    confidence: 1 | 2 | 3 | 4 | 5
+  ) => void;
+  preferredAccent: 'en-US' | 'en-GB' | 'en-IN';
+  onAccentChange: (accent: 'en-US' | 'en-GB' | 'en-IN') => void;
+  personalPronunciationWords: string[];
+  pronunciationHistory: PronunciationHistoryItem[];
+  onTogglePersonalPronunciationWord: (word: string) => void;
+  onLogPronunciationPractice: (word: string, accent: 'en-US' | 'en-GB' | 'en-IN') => void;
+  grammarMistakeAreas: Record<string, number>;
+  quizHistory: QuizResultSummary[];
+  onRecordGrammarMistake: (topicLabel: string) => void;
+  onCompleteQuiz: (summary: QuizResultSummary) => void;
+  vocabularyCollections?: VocabularyCollection[];
+  searchHistory?: string[];
+  onCreateCollection?: (name: string, description?: string) => void;
+  onDeleteCollection?: (collectionId: string) => void;
+  onToggleWordCollection?: (word: string, collectionId: string) => void;
 }
 
 const LAB_GROUPS: {
@@ -50,6 +94,7 @@ const LAB_GROUPS: {
       { id: 'curations', label: 'Curations & Moods' },
       { id: 'compare', label: 'Compare & Word DNA' },
       { id: 'connections', label: 'Connections Map' },
+      { id: 'dictionary', label: 'Personal Dictionary' },
     ],
   },
   {
@@ -60,16 +105,18 @@ const LAB_GROUPS: {
       { id: 'svo', label: 'SVO Decoder' },
       { id: 'grammar', label: 'Grammar Guide' },
       { id: 'builder', label: 'Sentence Builder' },
+      { id: 'quiz', label: 'Interactive Quiz' },
     ],
   },
   {
     id: 'reading',
-    label: 'Reading & Writing',
+    label: 'Reading, Speaking & Writing',
     accentColor: '#DB2777',
     tools: [
       { id: 'reading', label: 'Reading Studio' },
       { id: 'writing', label: 'Writing Studio' },
       { id: 'trainer', label: 'Word Trainer' },
+      { id: 'pronunciation', label: 'Pronunciation Trainer' },
     ],
   },
 ];
@@ -84,6 +131,26 @@ export const WordLab: React.FC<WordLabProps> = ({
   onReadingCompleted,
   onOpenWordExplorer,
   onOpenReverse,
+  savedReviewCards,
+  onSaveToDictionary,
+  onUpdateDictionaryNote,
+  onRemoveDictionaryWord,
+  onReviewFeedback,
+  preferredAccent,
+  onAccentChange,
+  personalPronunciationWords,
+  pronunciationHistory,
+  onTogglePersonalPronunciationWord,
+  onLogPronunciationPractice,
+  grammarMistakeAreas,
+  quizHistory,
+  onRecordGrammarMistake,
+  onCompleteQuiz,
+  vocabularyCollections = [],
+  searchHistory = [],
+  onCreateCollection,
+  onDeleteCollection,
+  onToggleWordCollection,
 }) => {
   const activeGroup =
     LAB_GROUPS.find((g) => g.tools.some((t) => t.id === activeTool)) || LAB_GROUPS[0];
@@ -188,22 +255,65 @@ export const WordLab: React.FC<WordLabProps> = ({
       {activeTool === 'connections' && (
         <WordConnectionMap initialWord="Happy" onExploreFullWord={onOpenWordExplorer} />
       )}
+      {activeTool === 'dictionary' && (
+        <PersonalDictionary
+          cards={savedReviewCards}
+          collections={vocabularyCollections}
+          searchHistory={searchHistory}
+          onExploreWord={onOpenWordExplorer}
+          onUpdateNotes={onUpdateDictionaryNote}
+          onRemoveWord={onRemoveDictionaryWord}
+          onReviewFeedback={onReviewFeedback}
+          onCreateCollection={onCreateCollection}
+          onDeleteCollection={onDeleteCollection}
+          onToggleWordCollection={onToggleWordCollection}
+        />
+      )}
       {activeTool === 'svo' && <SVODecoder level={level} />}
       {activeTool === 'grammar' && (
         <GrammarIntelligence
           level={level}
           completedTopics={completedGrammarTopics}
           onCompleteTopic={onCompleteGrammarTopic}
+          onRecordMistake={onRecordGrammarMistake}
+        />
+      )}
+      {activeTool === 'builder' && <SentenceBuilder level={level} />}
+      {activeTool === 'quiz' && (
+        <QuizEngine
+          savedCards={savedReviewCards}
+          grammarMistakeAreas={grammarMistakeAreas}
+          quizHistory={quizHistory}
+          onRecordMistake={onRecordGrammarMistake}
+          onCompleteQuiz={onCompleteQuiz}
         />
       )}
       {activeTool === 'reading' && (
         <ReadingStudio level={level} onReadingCompleted={onReadingCompleted} />
       )}
-      {activeTool === 'builder' && <SentenceBuilder level={level} />}
       {activeTool === 'writing' && <CreativeWritingStudio level={level} />}
       {activeTool === 'trainer' && (
-        <VocabularyTrainer level={level} onOpenWordExplorer={onOpenWordExplorer} />
+        <VocabularyTrainer
+          level={level}
+          onOpenWordExplorer={onOpenWordExplorer}
+          isSavedInDictionary={(w) =>
+            savedReviewCards.some((c) => c.word.toLowerCase() === w.toLowerCase())
+          }
+          onSaveToDictionary={onSaveToDictionary}
+        />
+      )}
+      {activeTool === 'pronunciation' && (
+        <PronunciationTrainer
+          defaultAccent={preferredAccent}
+          onAccentChange={onAccentChange}
+          personalPronunciationWords={personalPronunciationWords}
+          pronunciationHistory={pronunciationHistory}
+          onTogglePersonalWord={onTogglePersonalPronunciationWord}
+          onLogPractice={onLogPronunciationPractice}
+          onOpenWordExplorer={onOpenWordExplorer}
+        />
       )}
     </div>
   );
 };
+

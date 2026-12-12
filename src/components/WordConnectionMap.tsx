@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Network, Search } from 'lucide-react';
+import { Network, Search, Volume2 } from 'lucide-react';
 import { ApiRequestError, wordConnectionsApi } from '../lib/api';
 import { playSoundCue } from '../lib/soundFeedback';
+import { isSpeechSupported, playAudioOrSpeak } from '../lib/speech';
 import type { WordConnectionGraph, WordConnectionNode } from '../shared/types';
 import { AnimeEnvironmentLayer, SimpsLoadingState } from './AnimeEnvironments';
 
@@ -19,6 +20,10 @@ const RELATION_COLORS: Record<
   family: { bg: '#D1FAE5', border: '#10B981', line: '#10B981', label: 'Word Family' },
   concept: { bg: '#CFFAFE', border: '#06B6D4', line: '#06B6D4', label: 'Concept' },
   root: { bg: '#FEF3C7', border: '#FFB703', line: '#FFB703', label: 'Root Link' },
+  derived: { bg: '#FCE7F3', border: '#DB2777', line: '#DB2777', label: 'Derived Form' },
+  prefix: { bg: '#E0E7FF', border: '#4F46E5', line: '#4F46E5', label: 'Prefix Form' },
+  suffix: { bg: '#DCFCE7', border: '#16A34A', line: '#16A34A', label: 'Suffix Form' },
+  related: { bg: '#F1F5F9', border: '#475569', line: '#64748B', label: 'Related' },
 };
 
 export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
@@ -291,16 +296,29 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
 
           {/* Inspector Card */}
           <aside className="lg:col-span-4 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 space-y-4">
-            <div>
-              <p className="text-xs font-semibold text-[var(--text-muted)]">Center Word</p>
-              <h3 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
-                {graph.centerWord}
-              </h3>
-              <p className="font-tamil text-sm font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD] mt-0.5">
-                {graph.centerTamil}
-              </p>
-              <p className="text-xs text-[var(--text-secondary)] mt-1">{graph.centerMeaning}</p>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold text-[var(--text-muted)]">Center Word</p>
+                <h3 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
+                  {graph.centerWord}
+                </h3>
+                <p className="font-tamil text-sm font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD] mt-0.5">
+                  {graph.centerTamil}
+                </p>
+              </div>
+              {isSpeechSupported() && (
+                <button
+                  type="button"
+                  onClick={() => void playAudioOrSpeak(graph.centerWord, undefined, { rate: 'normal' })}
+                  aria-label={`Hear pronunciation for ${graph.centerWord}`}
+                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--cat-speaking)] hover:border-[var(--accent-primary)] shrink-0"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  <span>Hear</span>
+                </button>
+              )}
             </div>
+            <p className="text-xs text-[var(--text-secondary)]">{graph.centerMeaning}</p>
 
             <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-3 text-xs text-[var(--text-secondary)]">
               <strong className="text-[var(--text-primary)]">Root / Origin Link: </strong>
@@ -309,9 +327,21 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
 
             {selectedNode ? (
               <div className="rounded-2xl border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] p-4 space-y-2.5">
-                <p className="text-[11px] font-bold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
-                  {RELATION_COLORS[selectedNode.relation]?.label || selectedNode.relation}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                    {RELATION_COLORS[selectedNode.relation]?.label || selectedNode.relation}
+                  </p>
+                  {isSpeechSupported() && (
+                    <button
+                      type="button"
+                      onClick={() => void playAudioOrSpeak(selectedNode.word, undefined, { rate: 'normal' })}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--cat-speaking)] hover:underline"
+                    >
+                      <Volume2 className="h-3 w-3" />
+                      <span>Hear</span>
+                    </button>
+                  )}
+                </div>
                 <h4 className="font-display text-xl font-bold text-[var(--text-primary)]">
                   {selectedNode.word}
                 </h4>

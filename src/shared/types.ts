@@ -5,7 +5,9 @@ export type StudentLevel =
   | 'upper-intermediate'
   | 'advanced';
 
-export type ThemeMode = 'light' | 'dark' | 'anime' | 'minimal';
+export type ThemeMode = 'oxford' | 'neon' | 'swiss';
+export type DictionarySourceTier = 'oxford_verified' | 'verified_dictionary' | 'simps_ai';
+export type AudioSourceTier = 'oxford_verified' | 'verified_dictionary' | 'synthesized' | 'unavailable';
 export type MascotVisibility = 'full' | 'compact' | 'hidden';
 export type AnimationIntensity = 'rich' | 'reduced' | 'off';
 export type FontScale = 'compact' | 'standard' | 'large';
@@ -43,8 +45,21 @@ export interface ExampleSentenceItem {
   validationNote: string;
 }
 
+export type ContextDomainOption =
+  | 'Everyday conversation'
+  | 'Academic writing'
+  | 'Formal communication'
+  | 'Informal communication'
+  | 'Academic English'
+  | 'Conversational English'
+  | 'Business English'
+  | 'Scientific English'
+  | 'Literary English'
+  | 'Internet slang'
+  | 'Professional communication';
+
 export interface ContextualMeaningItem {
-  context: 'Everyday conversation' | 'Academic writing' | 'Formal communication' | 'Informal communication';
+  context: ContextDomainOption;
   explanation: string;
   tamilExplanation: string;
   samplePhrase: string;
@@ -69,6 +84,7 @@ export interface VisualSceneConcept {
 }
 
 export type ImageProviderName =
+  | 'Wikipedia'
   | 'Wikimedia Commons'
   | 'Openverse'
   | 'Unsplash'
@@ -186,6 +202,30 @@ export interface WordExplorationResult {
   phonetic: string;
   ipa: string;
   audioUrl?: string;
+  audioUrls?: {
+    us?: string;
+    uk?: string;
+    in?: string;
+  };
+  ipaVariants?: {
+    us?: string;
+    uk?: string;
+    in?: string;
+  };
+  inflections?: string[];
+  usageLabels?: string[];
+  regionalVariations?: { region: string; note: string; term?: string }[];
+  sourceTiers?: {
+    providerTier: DictionarySourceTier;
+    definitionTier: DictionarySourceTier;
+    examplesTier: DictionarySourceTier;
+    tamilTier: DictionarySourceTier;
+    audioTier: AudioSourceTier;
+    providerId: string;
+    attributionText: string;
+    licenseNote?: string;
+  };
+  contextualMatchReason?: string;
   syllables: string;
   partOfSpeech: string;
   partOfSpeechReason: string;
@@ -244,6 +284,18 @@ export interface WordExplorationResult {
   registerContexts?: string[];
   moreToKnow?: MoreToKnowInsight | null;
   matchReason?: string;
+  confusedWords?: { word: string; difference: string; example: string }[];
+  commonSpellingMistakes?: string[];
+  derivedWords?: string[];
+  prefixVariations?: string[];
+  suffixVariations?: string[];
+  detectedContextDomain?: string;
+  dataSourceAttribution?: {
+    definition: 'verified' | 'ai';
+    ipa: 'verified' | 'estimated';
+    etymology: 'verified' | 'ai' | 'unavailable';
+    examples: 'verified' | 'ai';
+  };
 }
 
 export type MoreToKnowCategory =
@@ -299,6 +351,13 @@ export interface StageEnrichmentResult {
   antonyms?: AntonymItem[];
   moreToKnow: MoreToKnowInsight | null;
   enrichmentMs: number;
+  contextualMeanings?: ContextualMeaningItem[];
+  confusedWords?: { word: string; difference: string; example: string }[];
+  commonSpellingMistakes?: string[];
+  derivedWords?: string[];
+  prefixVariations?: string[];
+  suffixVariations?: string[];
+  registerInfo?: { formal: string; informal: string };
 }
 
 export interface StageVisualsResult {
@@ -476,6 +535,26 @@ export interface SVOAnalysisResult {
     fullMeaningTamil: string;
   };
   structureExplanation: string;
+  predicate?: string;
+  directObject?: string;
+  indirectObject?: string;
+  clauses?: { type: string; text: string }[];
+  phrases?: { type: string; text: string }[];
+  grammarMistakes?: { issue: string; correction: string; explanation: string }[];
+  correctedSentence?: string;
+  isAlreadyCorrect?: boolean;
+  alternatives?: {
+    simpler: string;
+    advanced: string;
+    conversational: string;
+    formal: string;
+  };
+  advancedVocabularyAlternatives?: {
+    original: string;
+    upgraded: string;
+    nuance: string;
+    tamilMeaning: string;
+  }[];
 }
 
 export type QuestionCategory =
@@ -554,7 +633,18 @@ export type WritingMode =
   | 'improve'
   | 'mistakes'
   | 'vocabulary'
-  | 'next_sentence';
+  | 'next_sentence'
+  | 'paragraph_correct'
+  | 'essay_improve'
+  | 'email_write'
+  | 'formal_letter'
+  | 'informal_message'
+  | 'summarize'
+  | 'simplify'
+  | 'tone_adjust'
+  | 'grammar_check';
+
+export type WritingTone = 'Neutral' | 'Formal' | 'Academic' | 'Conversational' | 'Polite' | 'Concise';
 
 export interface CreativeWritingResult {
   mode: WritingMode;
@@ -564,6 +654,9 @@ export interface CreativeWritingResult {
   outline: string[];
   vocabularySuggestions: { original: string; upgraded: string; meaning: string; tamilMeaning: string }[];
   improvedDraft: string;
+  originalDraft?: string;
+  toneApplied?: WritingTone;
+  changesSummary?: string[];
   mistakeNotes: string[];
   nextSentenceOptions: string[];
   encouragement: string;
@@ -571,12 +664,22 @@ export interface CreativeWritingResult {
 
 export type TrainerCategory =
   | 'word_of_day'
+  | 'beginner'
+  | 'intermediate'
+  | 'advanced'
   | 'academic'
+  | 'professional'
+  | 'scientific'
+  | 'literary'
+  | 'everyday'
   | 'daily_use'
   | 'formal_informal'
   | 'confused_words'
   | 'idioms'
   | 'phrasal_verbs'
+  | 'slang'
+  | 'descriptive_adjectives'
+  | 'powerful_verbs'
   | 'collocations'
   | 'affixes_roots';
 
@@ -585,6 +688,7 @@ export interface TrainerItem {
   subtitle: string;
   phonetic?: string;
   partOfSpeech?: string;
+  difficulty?: 'Beginner' | 'Intermediate' | 'Advanced';
   englishMeaning: string;
   tamilMeaning: string;
   usageComparison?: string;
@@ -603,11 +707,20 @@ export interface TrainerCollectionResult {
 export interface LearningProfile {
   level: StudentLevel;
   preferredLanguage: 'bilingual' | 'english' | 'tamil';
-  preferredAccent: 'en-US' | 'en-GB';
+  preferredAccent: 'en-US' | 'en-GB' | 'en-IN';
+  preferredVoiceURI?: string;
   complexity: AssistantDepth;
   goals: string[];
   interests: string[];
   trackingEnabled: boolean;
+}
+
+export interface VocabularyCollection {
+  id: string;
+  name: string;
+  description?: string;
+  color: string;
+  createdAt: string;
 }
 
 export interface SpacedReviewCard {
@@ -616,12 +729,36 @@ export interface SpacedReviewCard {
   englishMeaning: string;
   tamilMeaning: string;
   ipa: string;
+  exampleSentence?: string;
+  pronunciation?: string;
+  category?: string;
+  collectionIds?: string[];
+  dateSaved?: string;
+  personalNotes?: string;
   lastReviewedAt: string;
   nextReviewAt: string;
   intervalDays: number;
   difficultyFeedback: 'easy' | 'moderate' | 'challenging';
   confidence: 1 | 2 | 3 | 4 | 5;
   reviewCount: number;
+}
+
+export interface PronunciationHistoryItem {
+  word: string;
+  accent: 'en-US' | 'en-GB' | 'en-IN';
+  practicedAt: string;
+  spokenTranscript?: string;
+  matchStatus?: 'close_match' | 'partial_match' | 'needs_practice' | 'listened';
+}
+
+export interface QuizResultSummary {
+  id: string;
+  date: string;
+  topic: string;
+  difficulty: 'all' | 'Beginner' | 'Intermediate' | 'Advanced';
+  totalQuestions: number;
+  correctCount: number;
+  weakAreas: string[];
 }
 
 export interface UserPreferences {
@@ -637,8 +774,14 @@ export interface UserPreferences {
   grammarTopicsCompleted: string[];
   readingCompleted: number;
   searchHistory: string[];
+  searchCounts?: Record<string, number>;
+  grammarMistakeAreas?: Record<string, number>;
+  quizHistory?: QuizResultSummary[];
+  pronunciationHistory?: PronunciationHistoryItem[];
+  personalPronunciationWords?: string[];
   learningProfile?: LearningProfile;
   savedReviewCards?: SpacedReviewCard[];
+  vocabularyCollections?: VocabularyCollection[];
   pronunciationSessionsCompleted?: number;
 }
 
@@ -901,6 +1044,11 @@ export interface QuickDefinitionResult {
   phonetic: string;
   ipa: string;
   audioUrl?: string;
+  audioUrls?: {
+    us?: string;
+    uk?: string;
+    in?: string;
+  };
   partOfSpeech: string;
   allPartsOfSpeech?: PosDefinitionGroup[];
   shortDefinition: string;
@@ -916,12 +1064,13 @@ export interface QuickDefinitionResult {
   idioms?: { phrase: string; meaning: string }[];
   frequency?: WordFrequencyInfo;
   sourceLabel: string;
+  sourceTier?: DictionarySourceTier;
 }
 
 export interface WordConnectionNode {
   id: string;
   word: string;
-  relation: 'synonym' | 'antonym' | 'family' | 'concept' | 'root';
+  relation: 'synonym' | 'antonym' | 'family' | 'concept' | 'root' | 'derived' | 'prefix' | 'suffix' | 'related';
   tamil: string;
   note: string;
 }
@@ -1106,6 +1255,37 @@ export interface AutocompleteSuggestionItem {
   partOfSpeech?: string;
   shortMeaning?: string;
   tamilMeaning?: string;
+  matchType?: 'spelling' | 'meaning' | 'synonym' | 'ipa' | 'example' | 'tamil';
+  ipa?: string;
+}
+
+export type QuizQuestionType =
+  | 'multiple_choice'
+  | 'fill_blank'
+  | 'sentence_correction'
+  | 'word_matching'
+  | 'synonym_id'
+  | 'antonym_id'
+  | 'grammar_correction'
+  | 'contextual_vocab'
+  | 'pronunciation_id'
+  | 'sentence_construction';
+
+export interface QuizQuestionItem {
+  id: string;
+  type: QuizQuestionType;
+  topic: string;
+  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  prompt: string;
+  tamilHint?: string;
+  contextSentence?: string;
+  audioWord?: string;
+  options?: string[];
+  correctAnswer: string;
+  wordTiles?: string[];
+  matchingPairs?: { left: string; right: string }[];
+  explanation: string;
+  tamilExplanation: string;
 }
 
 export type VisualGenerationStyle =

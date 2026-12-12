@@ -21,11 +21,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       role="status"
       aria-label="Loading SIMPS AI"
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute h-72 w-72 rounded-full opacity-20 blur-3xl"
-        style={{ background: 'radial-gradient(circle, #6D28D9 0%, #FF5A5F 50%, transparent 75%)' }}
-      />
       <motion.div
         initial={{ scale: 0.94, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -36,7 +31,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
         <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
           SIMPS <span className="text-[var(--accent-primary)]">AI</span>
         </h1>
-        <p className="mt-1.5 font-editorial italic text-lg text-[#FF5A5F]">
+        <p className="mt-1.5 font-editorial italic text-lg text-[var(--accent-primary)]">
           There is a word for that.
         </p>
         <p className="mt-4 text-xs text-[var(--text-muted)]">
@@ -48,9 +43,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
           onClick={onComplete}
           className="mt-4 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors underline underline-offset-4"
         >
-          Enter Academy
+          Enter Lexicon
         </button>
       </motion.div>
     </motion.div>
   );
 };
+

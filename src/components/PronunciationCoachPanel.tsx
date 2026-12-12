@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Mic, MicOff, Repeat, RotateCcw, Sparkles, Volume2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  Info,
+  Mic,
+  MicOff,
+  Repeat,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+} from 'lucide-react';
 import type {
   DifficultSoundGuide,
   MouthDiagramType,
@@ -7,11 +16,12 @@ import type {
 } from '../shared/types';
 import {
   evaluateSpokenMatch,
+  hasExactAccentVoice,
   isSpeechRecognitionSupported,
   listenForPronunciationAttempt,
   playAudioOrSpeak,
-  speakText,
   stopSpeaking,
+  type PlayedAudioSource,
 } from '../lib/speech';
 import { MascotSprite } from './AnimeMascotSystem';
 
@@ -24,7 +34,6 @@ export const MouthArticulationSVG: React.FC<{ diagramType: MouthDiagramType }> =
       role="img"
       aria-label={`Mouth and tongue articulation guide for ${diagramType}`}
     >
-      {/* Clean outer jawline silhouette */}
       <path
         d="M20 26C48 16 112 16 146 32C158 38 160 52 146 58C154 68 150 86 132 92C102 98 56 96 24 84"
         stroke="#141933"
@@ -33,16 +42,12 @@ export const MouthArticulationSVG: React.FC<{ diagramType: MouthDiagramType }> =
         fill="#FFF5EB"
         fillOpacity="0.65"
       />
-      {/* Palate arch */}
       <path d="M40 34C68 24 106 28 134 40" stroke="#6D28D9" strokeWidth="2.4" strokeLinecap="round" />
-      {/* Upper front teeth */}
       <rect x="130" y="39" width="8" height="12" rx="2" fill="#FFFFFF" stroke="#141933" strokeWidth="1.8" />
-      {/* Lower front teeth */}
       <rect x="128" y="64" width="8" height="10" rx="2" fill="#FFFFFF" stroke="#141933" strokeWidth="1.8" />
 
       {diagramType === 'th_dental' && (
         <>
-          {/* Tongue extending gently between upper and lower teeth */}
           <path
             d="M44 74C74 62 110 56 142 54C144 58 138 64 114 66C86 68 62 78 44 74Z"
             fill="#FF5A5F"
@@ -50,14 +55,12 @@ export const MouthArticulationSVG: React.FC<{ diagramType: MouthDiagramType }> =
             stroke="#141933"
             strokeWidth="2"
           />
-          {/* Airflow lines */}
           <path d="M148 52L168 48M148 58L170 58" stroke="#06B6D4" strokeWidth="2.2" strokeDasharray="3 3" strokeLinecap="round" />
         </>
       )}
 
       {diagramType === 'v_labiodental' && (
         <>
-          {/* Relaxed low tongue + lower lip raised toward upper teeth */}
           <path d="M42 78C72 74 96 76 116 74" stroke="#FF5A5F" strokeWidth="8" strokeLinecap="round" />
           <path d="M126 70C134 55 142 54 146 66" stroke="#FF5A5F" strokeWidth="4.5" strokeLinecap="round" />
           <circle cx="134" cy="54" r="4" fill="#06B6D4" opacity="0.7" />
@@ -66,7 +69,6 @@ export const MouthArticulationSVG: React.FC<{ diagramType: MouthDiagramType }> =
 
       {diagramType === 'w_bilabial' && (
         <>
-          {/* Rounded pursed lips circle */}
           <path d="M44 74C68 64 90 66 112 74" stroke="#FF5A5F" strokeWidth="8" strokeLinecap="round" />
           <circle cx="148" cy="56" r="10" stroke="#06B6D4" strokeWidth="2.6" strokeDasharray="3 2" />
           <path d="M160 56H172" stroke="#06B6D4" strokeWidth="2.2" strokeLinecap="round" />
@@ -75,7 +77,6 @@ export const MouthArticulationSVG: React.FC<{ diagramType: MouthDiagramType }> =
 
       {diagramType === 'r_retroflex_glide' && (
         <>
-          {/* Tongue curled smoothly up without touching palate */}
           <path
             d="M42 78C74 74 98 64 108 48C112 52 108 66 86 76"
             stroke="#FF5A5F"
@@ -89,7 +90,6 @@ export const MouthArticulationSVG: React.FC<{ diagramType: MouthDiagramType }> =
 
       {diagramType === 'sh_palatal' && (
         <>
-          {/* Tongue raised broadly near alveolar ridge */}
           <path d="M42 76C72 60 104 44 120 48" stroke="#FF5A5F" strokeWidth="9" strokeLinecap="round" />
           <path d="M138 52L166 47M140 57L168 57" stroke="#06B6D4" strokeWidth="2" strokeLinecap="round" />
         </>
@@ -110,8 +110,8 @@ export const MouthArticulationSVG: React.FC<{ diagramType: MouthDiagramType }> =
 
 interface PronunciationCoachPanelProps {
   dossier: PronunciationDossier;
-  defaultAccent?: 'en-US' | 'en-GB';
-  onAccentChange?: (accent: 'en-US' | 'en-GB') => void;
+  defaultAccent?: 'en-US' | 'en-GB' | 'en-IN';
+  onAccentChange?: (accent: 'en-US' | 'en-GB' | 'en-IN') => void;
   onPracticeRecorded?: (word: string) => void;
   compact?: boolean;
 }
@@ -123,12 +123,15 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
   onPracticeRecorded,
   compact = false,
 }) => {
-  const [accent, setAccent] = useState<'en-US' | 'en-GB'>(defaultAccent);
+  const [accent, setAccent] = useState<'en-US' | 'en-GB' | 'en-IN'>(defaultAccent);
   const [speakingRate, setSpeakingRate] = useState<'idle' | 'normal' | 'slow' | 'repeat'>('idle');
   const [audioWarning, setAudioWarning] = useState<string | null>(null);
+  const [audioSourceInfo, setAudioSourceInfo] = useState<{
+    source: PlayedAudioSource;
+    detail: string;
+  } | null>(null);
   const [activeSoundIdx, setActiveSoundIdx] = useState(0);
 
-  // Optional user-triggered microphone pronunciation check
   const [micSupported] = useState(() => isSpeechRecognitionSupported());
   const [micExpanded, setMicExpanded] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -147,54 +150,76 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
   useEffect(() => {
     setMicResult(null);
     setMicError(null);
+    setAudioWarning(null);
+    setAudioSourceInfo(null);
     setActiveSoundIdx(0);
+    setSpeakingRate('idle');
     return () => {
       stopSpeaking();
     };
   }, [dossier.word]);
 
-  const handleAccentSwitch = (nextAccent: 'en-US' | 'en-GB') => {
+  const handleAccentSwitch = (nextAccent: 'en-US' | 'en-GB' | 'en-IN') => {
     setAccent(nextAccent);
     onAccentChange?.(nextAccent);
   };
 
   const handlePlay = (rate: 'normal' | 'slow') => {
+    stopSpeaking();
     setAudioWarning(null);
     setSpeakingRate(rate);
-    if (rate === 'normal' && accent === 'en-US' && dossier.audioUrl) {
-      playAudioOrSpeak(dossier.word, dossier.audioUrl, { accent, rate });
-      window.setTimeout(() => setSpeakingRate('idle'), 1100);
-      onPracticeRecorded?.(dossier.word);
-      return;
-    }
-
-    const res = speakText(dossier.word, {
-      rate,
+    void playAudioOrSpeak(dossier.word, dossier.audioUrl, {
       accent,
-      onEnd: () => setSpeakingRate('idle'),
+      rate,
+      onSourceResolved: (source, detail) => {
+        setAudioSourceInfo({ source, detail: detail || 'Playback ready' });
+      },
+      onEnd: () => {
+        setSpeakingRate('idle');
+      },
+      onError: (msg) => {
+        setSpeakingRate('idle');
+        setAudioWarning(msg);
+      },
+    }).then((result) => {
+      if (result.supported && result.source !== 'unavailable') {
+        onPracticeRecorded?.(dossier.word);
+      }
     });
-    if (!res.supported) {
-      setSpeakingRate('idle');
-      setAudioWarning(res.message || 'Audio playback is unavailable in this browser.');
-    } else {
-      onPracticeRecorded?.(dossier.word);
-    }
   };
 
   const handleRepeatTwice = () => {
+    stopSpeaking();
     setAudioWarning(null);
     setSpeakingRate('repeat');
-    const res = speakText(`${dossier.word}. ${dossier.word}.`, {
-      rate: 'slow',
+    void playAudioOrSpeak(dossier.word, dossier.audioUrl, {
       accent,
-      onEnd: () => setSpeakingRate('idle'),
+      rate: 'slow',
+      onSourceResolved: (source, detail) => {
+        setAudioSourceInfo({ source, detail: detail || 'Playback ready' });
+      },
+      onEnd: () => {
+        window.setTimeout(() => {
+          void playAudioOrSpeak(dossier.word, dossier.audioUrl, {
+            accent,
+            rate: 'normal',
+            onEnd: () => setSpeakingRate('idle'),
+            onError: (msg) => {
+              setSpeakingRate('idle');
+              setAudioWarning(msg);
+            },
+          });
+        }, 280);
+      },
+      onError: (msg) => {
+        setSpeakingRate('idle');
+        setAudioWarning(msg);
+      },
+    }).then((result) => {
+      if (result.supported && result.source !== 'unavailable') {
+        onPracticeRecorded?.(dossier.word);
+      }
     });
-    if (!res.supported) {
-      setSpeakingRate('idle');
-      setAudioWarning(res.message || 'Audio playback is unavailable in this browser.');
-    } else {
-      onPracticeRecorded?.(dossier.word);
-    }
   };
 
   const handleStartMicCheck = () => {
@@ -230,10 +255,10 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
       : dossier.usPronunciation || dossier.simplePhoneticGuide;
 
   const activeDifficult: DifficultSoundGuide | undefined = dossier.difficultSounds[activeSoundIdx];
+  const exactVoiceAvailable = accent === 'en-US' && Boolean(dossier.audioUrl) ? true : hasExactAccentVoice(accent);
 
   return (
     <div className="space-y-6">
-      {/* Header & Accent / Audio Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[var(--border-subtle)]">
         <div className="flex items-start gap-4">
           {!compact && (
@@ -241,63 +266,60 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
               character="pronunciation_master"
               expression={speakingRate === 'idle' ? 'explaining' : 'excited'}
               pose="teaching"
-              className="w-20 h-24 hidden sm:block"
+              className="w-16 h-20 hidden sm:block"
             />
           )}
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <h3 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
+              <h3 className="theme-hero-word text-2xl sm:text-3xl text-[var(--text-primary)] tracking-tight">
                 {dossier.word}
               </h3>
-              <span className="font-mono text-base sm:text-lg text-[#06B6D4] font-semibold">
+              <span className="font-mono text-base sm:text-lg text-[var(--accent-primary)] font-semibold">
                 {activeIpa}
               </span>
             </div>
             <p className="text-sm sm:text-base font-semibold text-[var(--text-secondary)] mt-1">
-              Say it like:{' '}
+              Phonetic rhythm:{' '}
               <span className="text-[var(--text-primary)]">{activePhonetic}</span>
             </p>
-            <p className="font-tamil text-sm sm:text-base font-medium text-[#6D28D9] dark:text-[#C4B5FD] mt-1">
-              Tamil Guide: {dossier.tamilApproximation}
+            <p className="font-tamil text-sm font-medium text-[var(--accent-primary)] mt-1">
+              Tamil Phonetic Contrast: {dossier.tamilApproximation}
             </p>
           </div>
         </div>
 
-        {/* UK / US Accent Toggle & Playback Controls */}
         <div className="flex flex-col sm:items-end gap-2.5">
-          <div className="inline-flex rounded-xl bg-[var(--bg-subtle)] p-1 border border-[var(--border-subtle)]">
-            <button
-              type="button"
-              onClick={() => handleAccentSwitch('en-US')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                accent === 'en-US'
-                  ? 'bg-[#6D28D9] text-white'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              US English
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAccentSwitch('en-GB')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                accent === 'en-GB'
-                  ? 'bg-[#6D28D9] text-white'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              UK English
-            </button>
+          <div className="inline-flex rounded-[var(--radius-control)] bg-[var(--bg-subtle)] p-1 border border-[var(--border-subtle)]">
+            {(
+              [
+                { id: 'en-US', label: 'US' },
+                { id: 'en-GB', label: 'UK' },
+                { id: 'en-IN', label: 'Indian' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleAccentSwitch(opt.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  accent === opt.id
+                    ? 'bg-[var(--accent-primary)] text-white'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => handlePlay('normal')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              className={`theme-control inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold transition-all ${
                 speakingRate === 'normal'
-                  ? 'bg-[#06B6D4] text-white shadow-sm'
-                  : 'bg-[#06B6D4]/12 text-[#0E7490] dark:text-[#67E8F9] hover:bg-[#06B6D4]/20'
+                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                  : 'border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]'
               }`}
             >
               <Volume2 className="w-4 h-4" />
@@ -306,26 +328,37 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
             <button
               type="button"
               onClick={() => handlePlay('slow')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              className={`theme-control inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold transition-all ${
                 speakingRate === 'slow'
-                  ? 'bg-[#6D28D9] text-white shadow-sm'
-                  : 'bg-[#6D28D9]/12 text-[#6D28D9] dark:text-[#C4B5FD] hover:bg-[#6D28D9]/20'
+                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                  : 'border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]'
               }`}
             >
-              Slow (0.68×)
+              Slow (0.7×)
             </button>
             <button
               type="button"
               onClick={handleRepeatTwice}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-[var(--border-subtle)] transition-all ${
+              className={`theme-control inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold border border-[var(--border-subtle)] transition-all ${
                 speakingRate === 'repeat'
                   ? 'bg-[#FFB703] text-[#141933]'
                   : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Repeat className="w-3.5 h-3.5" />
-              Repeat ×2
+              Replay ×2
             </button>
+          </div>
+
+          <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+            <Info className="h-3 w-3 shrink-0" />
+            <span>
+              {audioSourceInfo
+                ? audioSourceInfo.detail
+                : exactVoiceAvailable
+                  ? `Ready in ${accent} accent`
+                  : `Exact ${accent} system voice unavailable on this device — using fallback voice`}
+            </span>
           </div>
         </div>
       </div>
@@ -336,14 +369,14 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
         </p>
       )}
 
-      {/* Interactive Syllable Stress Tiles */}
+      {/* Syllable Stress Breakdown */}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--text-muted)]">
-            Syllables & Primary Stress ({dossier.syllableDisplay})
+            Syllables &amp; Primary Stress ({dossier.syllableDisplay})
           </h4>
           <span className="text-xs text-[var(--text-secondary)]">
-            Highlighted beat carries the main stress
+            Highlighted beat carries the primary stress
           </span>
         </div>
 
@@ -351,16 +384,16 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
           {dossier.syllables.map((syl, idx) => (
             <div
               key={`${syl.text}-${idx}`}
-              className={`min-w-[72px] rounded-2xl px-4 py-3 text-center transition-all border ${
+              className={`min-w-[72px] rounded-xl px-4 py-3 text-center transition-all border ${
                 syl.stressed
-                  ? 'bg-[#6D28D9]/10 dark:bg-[#6D28D9]/25 border-[#6D28D9] shadow-sm'
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)]'
                   : 'bg-[var(--bg-subtle)] border-[var(--border-subtle)]'
               }`}
             >
               <div
                 className={`text-lg font-display font-bold ${
                   syl.stressed
-                    ? 'text-[#6D28D9] dark:text-[#DDD6FE] uppercase'
+                    ? 'text-[var(--accent-primary)] uppercase'
                     : 'text-[var(--text-primary)]'
                 }`}
               >
@@ -370,7 +403,7 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
                 {syl.phonetic}
               </div>
               {syl.stressed && (
-                <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
+                <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)]">
                   Primary Stress
                 </div>
               )}
@@ -385,7 +418,7 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
       {/* Sound-by-Sound Breakdown */}
       <div>
         <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--text-muted)] mb-2.5">
-          Sound-by-Sound Breakdown
+          Phoneme Breakdown
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {dossier.soundBreakdown.map((seg, i) => (
@@ -395,7 +428,7 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-sm text-[var(--text-primary)]">{seg.segment}</span>
-                <span className="font-mono text-xs text-[#0E7490] dark:text-[#67E8F9]">
+                <span className="font-mono text-xs text-[var(--accent-primary)]">
                   {seg.sound}
                 </span>
               </div>
@@ -405,12 +438,12 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
         </div>
       </div>
 
-      {/* Difficult Sound & Mouth Position Diagrams */}
+      {/* Mouth & Tongue Position Diagrams (Dedicated to Pronunciation Studio) */}
       {dossier.difficultSounds.length > 0 && (
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 p-4 sm:p-5">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--text-muted)]">
-              Mouth & Tongue Guide for Tricky Sounds
+              Mouth &amp; Tongue Articulation Guide
             </h4>
             {dossier.difficultSounds.length > 1 && (
               <div className="flex flex-wrap gap-1.5">
@@ -421,7 +454,7 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
                     onClick={() => setActiveSoundIdx(i)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
                       i === activeSoundIdx
-                        ? 'bg-[#6D28D9] text-white'
+                        ? 'bg-[var(--accent-primary)] text-white'
                         : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
                     }`}
                   >
@@ -443,7 +476,7 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
                   {activeDifficult.soundLabel}
                 </div>
                 <p className="text-[var(--text-secondary)]">
-                  <strong className="text-[var(--text-primary)]">Mouth & Lips:</strong>{' '}
+                  <strong className="text-[var(--text-primary)]">Mouth &amp; Lips:</strong>{' '}
                   {activeDifficult.mouthTip}
                 </p>
                 <p className="text-[var(--text-secondary)]">
@@ -451,7 +484,7 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
                   {activeDifficult.tongueTip}
                 </p>
                 <p className="text-[var(--text-secondary)]">
-                  <strong className="text-[#6D28D9] dark:text-[#C4B5FD]">Tamil Contrast:</strong>{' '}
+                  <strong className="text-[var(--accent-primary)]">Tamil Contrast:</strong>{' '}
                   {activeDifficult.tamilComparison}
                 </p>
                 <div className="flex flex-wrap gap-x-6 gap-y-1 pt-1 text-xs text-[var(--text-muted)]">
@@ -468,7 +501,7 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
         </div>
       )}
 
-      {/* Honest Tamil Approximation Notice + Optional Microphone Coach */}
+      {/* Optional Microphone Check */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-[var(--border-subtle)]">
         <p className="text-xs text-[var(--text-muted)] leading-relaxed max-w-xl">
           {dossier.tamilDisclaimer}
@@ -478,9 +511,9 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
           <button
             type="button"
             onClick={() => setMicExpanded(true)}
-            className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-xl bg-[var(--bg-subtle)] hover:bg-[#6D28D9]/12 border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] transition-colors shrink-0"
+            className="theme-control inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2 bg-[var(--bg-subtle)] hover:border-[var(--accent-primary)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] transition-colors shrink-0"
           >
-            <Mic className="w-4 h-4 text-[#6D28D9]" />
+            <Mic className="w-4 h-4 text-[var(--accent-primary)]" />
             Practice with Mic (Optional)
           </button>
         ) : (
@@ -502,7 +535,7 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
                 type="button"
                 disabled={!micSupported}
                 onClick={handleStartMicCheck}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-50 text-white text-xs font-bold transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--accent-primary)] hover:opacity-90 disabled:opacity-50 text-white text-xs font-bold transition-colors"
               >
                 <Mic className="w-4 h-4" />
                 {micSupported ? `Speak "${dossier.word}" Now` : 'Mic Speech Check Unsupported'}
@@ -528,7 +561,7 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
       {micExpanded && (
         <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-3.5 text-xs space-y-2">
           <p className="text-[var(--text-muted)]">
-            Privacy first: microphone speech matching runs only when you press Speak, uses your browser’s speech engine as an approximate helper, and never records or stores audio.
+            Privacy first: microphone speech matching runs only when you press Speak and never stores audio.
           </p>
           {micError && <p className="text-[#B45309] dark:text-[#FCD34D] font-medium">{micError}</p>}
           {micResult && (
@@ -538,9 +571,7 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
               ) : (
                 <Sparkles className="w-4 h-4 text-[#FFB703] shrink-0 mt-0.5" />
               )}
-              <div>
-                <span className="font-semibold">{micResult.feedback}</span>
-              </div>
+              <span className="font-semibold">{micResult.feedback}</span>
             </div>
           )}
         </div>

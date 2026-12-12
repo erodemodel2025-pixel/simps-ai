@@ -24,7 +24,7 @@ export const ExampleSentence: React.FC<ExampleSentenceProps> = ({
 
   if (examples.length === 0) {
     return (
-      <section aria-label="Example Sentence" className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 space-y-2">
+      <section aria-label="Example Sentence" className="theme-surface-card p-5 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Example
@@ -51,7 +51,7 @@ export const ExampleSentence: React.FC<ExampleSentenceProps> = ({
   return (
     <section
       aria-label="Example Sentence"
-      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 sm:p-6 space-y-4"
+      className="theme-surface-card p-5 sm:p-6 space-y-4"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">

@@ -17,7 +17,7 @@ import {
   smartExploreSearchApi,
 } from '../lib/api';
 import { playSoundCue } from '../lib/soundFeedback';
-import { isSpeechSupported, speakText } from '../lib/speech';
+import { isSpeechSupported, playAudioOrSpeak } from '../lib/speech';
 import type {
   AnniyanCaseRecord,
   AnniyanInvestigationResult,
@@ -415,12 +415,12 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
 
             <button
               type="button"
-              onClick={() => speakText(result.bestMatch, { rate: 'normal' })}
+              onClick={() => void playAudioOrSpeak(result.bestMatch, undefined, { rate: 'normal' })}
               disabled={!isSpeechSupported()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)] self-start disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-bold text-white hover:opacity-95 self-start disabled:opacity-50"
             >
-              <Volume2 className="h-4 w-4 text-[var(--cat-speaking)]" />
-              <span>Pronounce</span>
+              <Volume2 className="h-4 w-4" />
+              <span>Hear Pronunciation</span>
             </button>
           </div>
 

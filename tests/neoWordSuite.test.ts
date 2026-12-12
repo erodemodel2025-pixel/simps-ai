@@ -125,13 +125,85 @@ test('Semantic generated illustration assets exist on disk with valid sizes', ()
   const semanticAssetsDir = path.resolve('src/assets/images');
   const assetModuleCode = fs.readFileSync(path.resolve('src/lib/semanticImageAssets.ts'), 'utf8');
   const jpgMatches = assetModuleCode.match(/concept_[a-z_0-9]+\.jpg/g) || [];
-  assert.ok(jpgMatches.length >= 6, 'Expected at least 6 curated semantic illustration JPGs');
+  assert.ok(jpgMatches.length >= 14, `Expected at least 14 curated semantic illustration JPGs, got ${jpgMatches.length}`);
 
   for (const file of jpgMatches) {
     const fullPath = path.resolve(semanticAssetsDir, file);
     assert.ok(fs.existsSync(fullPath), `Missing semantic image asset on disk: ${fullPath}`);
     const stats = fs.statSync(fullPath);
     assert.ok(stats.size > 10_000, `Asset suspiciously small (${stats.size} bytes): ${file}`);
+  }
+});
+
+test('Visual accuracy engine: expanded semantic SVG topics & homonym-safe visual relevance scoring', async () => {
+  const { scoreVisualRelevance } = await import('../src/shared/semanticVisualManifest.ts');
+
+  const fruitAppleScore = scoreVisualRelevance(
+    {
+      id: 'wp-apple',
+      title: 'Apple',
+      provider: 'Wikipedia',
+      attribution: 'Wikipedia',
+      concept: 'Edible fruit',
+      englishCaption: 'Apple: Edible fruit.',
+      tamilCaption: '',
+      kind: 'photo',
+      verification: {
+        target_word: 'apple',
+        intended_meaning: 'A round crisp fruit grown on apple trees.',
+        visual_description: 'Red and green apples',
+        detected_objects: ['apple'],
+        semantic_match: true,
+        directness_of_match: 'direct',
+        misleading_content: false,
+        decision: 'APPROVE',
+        verifiedBy: 'metadata-filter',
+      },
+    },
+    { word: 'apple', englishMeaning: 'A round crisp fruit grown on apple trees.' }
+  );
+
+  const techAppleScore = scoreVisualRelevance(
+    {
+      id: 'wm-apple-ii',
+      title: 'Apple II at Musée Bolo',
+      provider: 'Wikimedia Commons',
+      attribution: 'Wikimedia',
+      concept: 'apple computer',
+      englishCaption: 'Apple II computer display',
+      tamilCaption: '',
+      kind: 'photo',
+      verification: {
+        target_word: 'apple',
+        intended_meaning: 'A round crisp fruit grown on apple trees.',
+        visual_description: 'Retro computer',
+        detected_objects: ['computer'],
+        semantic_match: true,
+        directness_of_match: 'metaphorical',
+        misleading_content: false,
+        decision: 'APPROVE',
+        verifiedBy: 'metadata-filter',
+      },
+    },
+    { word: 'apple', englishMeaning: 'A round crisp fruit grown on apple trees.' }
+  );
+
+  assert.ok(fruitAppleScore > techAppleScore, 'Expected Wikipedia edible fruit photo to outrank Apple II homonym');
+
+  const expectedTopics: Array<[string, string, string]> = [
+    ['guitar', 'A stringed musical instrument', 'music'],
+    ['lantern', 'A portable lamp emitting bright light', 'light'],
+    ['ocean', 'A vast body of salt water', 'water'],
+    ['eagle', 'A large bird soaring high with wide wings', 'flight'],
+    ['apple', 'A crisp sweet fruit', 'food'],
+    ['heirloom', 'A treasured family memory object passed down', 'memory'],
+    ['fortress', 'A strong defensive shield building', 'strength'],
+    ['whisper', 'Speaking quietly in peace', 'peace'],
+    ['velocity', 'Rapid swift speed of movement', 'speed'],
+  ];
+
+  for (const [w, def, expected] of expectedTopics) {
+    assert.equal(resolveSvgTopic(w, def), expected, `Expected semantic topic "${expected}" for "${w}"`);
   }
 });
 
@@ -252,17 +324,29 @@ test('Modular UI architecture: Portal SearchAutocomplete, semantic visual engine
   for (const symbol of [
     'WordHeader',
     'PrimaryDefinition',
-    'AnimeIllustration',
     'SearchAutocomplete',
     'TamilMeaning',
     'ExampleSentence',
     'SynonymList',
     'RelatedWords',
     'ExpandableMeanings',
+    'AnimeIllustration',
+    'ImageGalleryModal',
+    'fetchWordVisualsApi',
     'AbortController',
   ]) {
     assert.ok(explorerCode.includes(symbol), `WordExplorer missing component integration: ${symbol}`);
   }
+  assert.equal(
+    explorerCode.includes('recentSearches'),
+    false,
+    'WordExplorer input bar must not render search history'
+  );
+  assert.equal(
+    explorerCode.includes('PronunciationCoachPanel'),
+    false,
+    'Pronunciation training belongs in Pronunciation Studio, not inline in normal dictionary results'
+  );
 
   const autocompleteCode = fs.readFileSync(
     path.resolve('src/components/dictionary/SearchAutocomplete.tsx'),
@@ -271,6 +355,11 @@ test('Modular UI architecture: Portal SearchAutocomplete, semantic visual engine
   assert.ok(autocompleteCode.includes('createPortal'), 'SearchAutocomplete must render via ReactDOM createPortal');
   assert.ok(autocompleteCode.includes('document.body'), 'SearchAutocomplete portal must attach to document.body');
   assert.ok(autocompleteCode.includes('z-[9999]'), 'SearchAutocomplete portal must float above opaque containers');
+  assert.equal(
+    autocompleteCode.includes('recentSearches'),
+    false,
+    'SearchAutocomplete must not render history dropdown inside search input'
+  );
 
   const illustrationCode = fs.readFileSync(
     path.resolve('src/components/dictionary/AnimeIllustration.tsx'),

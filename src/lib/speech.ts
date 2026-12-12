@@ -1,74 +1,295 @@
+export type SpeechAccent = 'en-US' | 'en-GB' | 'en-IN';
+export type PlayedAudioSource = 'verified_dictionary' | 'synthesized_tts' | 'unavailable';
+
+export interface SpeakOptions {
+  rate?: 'slow' | 'normal' | number;
+  lang?: string;
+  accent?: SpeechAccent;
+  voiceURI?: string;
+  audioUrl?: string;
+  audioUrls?: {
+    us?: string;
+    uk?: string;
+    in?: string;
+  };
+  tryServerTts?: boolean;
+  onLoadingChange?: (loading: boolean) => void;
+  onSourceResolved?: (source: PlayedAudioSource, note?: string) => void;
+  onStart?: () => void;
+  onEnd?: () => void;
+  onError?: (message: string) => void;
+}
+
+let activeAudioElement: HTMLAudioElement | null = null;
+let activePlaybackToken = 0;
+
 export function isSpeechSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
+export function stopSpeaking(): void {
+  activePlaybackToken += 1;
+  if (activeAudioElement) {
+    try {
+      activeAudioElement.pause();
+      activeAudioElement.currentTime = 0;
+    } catch {
+      // Ignore cleanup errors
+    }
+    activeAudioElement = null;
+  }
+  if (isSpeechSupported()) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore cancel errors
+    }
+  }
+}
+
+export function getEnglishVoices(): SpeechSynthesisVoice[] {
+  if (!isSpeechSupported()) return [];
+  const voices = window.speechSynthesis.getVoices() || [];
+  const english = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
+  return english.length > 0 ? english : voices;
+}
+
+export function hasExactAccentVoice(accent: SpeechAccent): boolean {
+  if (!isSpeechSupported()) return false;
+  const voices = window.speechSynthesis.getVoices() || [];
+  const low = accent.toLowerCase();
+  return voices.some((v) => v.lang.toLowerCase().replace('_', '-') === low);
+}
+
+export function loadEnglishVoices(): Promise<SpeechSynthesisVoice[]> {
+  if (!isSpeechSupported()) return Promise.resolve([]);
+  const existing = getEnglishVoices();
+  if (existing.length > 0) return Promise.resolve(existing);
+
+  return new Promise((resolve) => {
+    let resolved = false;
+    const finish = () => {
+      if (resolved) return;
+      resolved = true;
+      window.speechSynthesis.removeEventListener?.('voiceschanged', finish);
+      resolve(getEnglishVoices());
+    };
+    window.speechSynthesis.addEventListener?.('voiceschanged', finish);
+    window.setTimeout(finish, 600);
+  });
+}
+
+function selectPreferredVoice(
+  voices: SpeechSynthesisVoice[],
+  targetLang: string,
+  voiceURI?: string
+): { voice?: SpeechSynthesisVoice; exactMatch: boolean } {
+  if (voiceURI) {
+    const exactUri = voices.find((v) => v.voiceURI === voiceURI);
+    if (exactUri) return { voice: exactUri, exactMatch: true };
+  }
+  const lowerTarget = targetLang.toLowerCase().replace('_', '-');
+  const exactLocal = voices.find(
+    (v) => v.lang.toLowerCase().replace('_', '-') === lowerTarget && v.localService
+  );
+  if (exactLocal) return { voice: exactLocal, exactMatch: true };
+
+  const exactAny = voices.find((v) => v.lang.toLowerCase().replace('_', '-') === lowerTarget);
+  if (exactAny) return { voice: exactAny, exactMatch: true };
+
+  const fallbackEn =
+    voices.find((v) => v.lang.toLowerCase().startsWith(lowerTarget.split('-')[0]) && v.localService) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith('en'));
+
+  return { voice: fallbackEn, exactMatch: false };
+}
+
+function resolveDictionaryAudioForAccent(
+  accent: SpeechAccent,
+  audioUrl?: string,
+  audioUrls?: { us?: string; uk?: string; in?: string }
+): string | undefined {
+  if (accent === 'en-GB') return audioUrls?.uk;
+  if (accent === 'en-IN') return audioUrls?.in;
+  return audioUrls?.us || audioUrl;
+}
+
 export function speakText(
   text: string,
-  options: { rate?: 'slow' | 'normal'; lang?: string; accent?: 'en-US' | 'en-GB'; onEnd?: () => void } = {}
-): { supported: boolean; message?: string } {
+  options: SpeakOptions = {}
+): { supported: boolean; source: PlayedAudioSource; message?: string } {
+  const cleanText = text.trim();
+  if (!cleanText) {
+    options.onEnd?.();
+    return { supported: false, source: 'unavailable', message: 'No text provided for pronunciation.' };
+  }
+
+  stopSpeaking();
+  const token = activePlaybackToken;
+
   if (!isSpeechSupported()) {
-    return {
-      supported: false,
-      message: 'Audio pronunciation is not supported in this browser.',
-    };
+    const msg = 'Speech audio is unavailable in this browser. Check the IPA and syllable breakdown below.';
+    options.onSourceResolved?.('unavailable', msg);
+    options.onError?.(msg);
+    options.onEnd?.();
+    return { supported: false, source: 'unavailable', message: msg };
   }
 
   try {
-    window.speechSynthesis.cancel();
+    options.onLoadingChange?.(true);
     const targetLang = options.accent || options.lang || 'en-US';
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = targetLang;
-    utterance.rate = options.rate === 'slow' ? 0.68 : 0.96;
+    utterance.rate =
+      typeof options.rate === 'number'
+        ? options.rate
+        : options.rate === 'slow'
+          ? 0.68
+          : 0.96;
     utterance.pitch = 1;
 
     const voices = window.speechSynthesis.getVoices();
-    const preferred =
-      voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase() && v.localService) ||
-      voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
-      voices.find((v) => v.lang.startsWith('en') && v.localService) ||
-      voices.find((v) => v.lang.startsWith('en'));
-    if (preferred) {
-      utterance.voice = preferred;
+    const { voice, exactMatch } = selectPreferredVoice(voices, targetLang, options.voiceURI);
+    if (voice) {
+      utterance.voice = voice;
     }
 
-    if (options.onEnd) {
-      utterance.onend = options.onEnd;
-      utterance.onerror = options.onEnd;
-    }
+    const accentNote =
+      !exactMatch && voices.length > 0
+        ? `Synthesized voice (${targetLang} voice unavailable in browser; using ${voice?.lang || 'default English'})`
+        : 'Browser speech synthesis (not an official studio recording)';
+
+    options.onSourceResolved?.('synthesized_tts', accentNote);
+
+    let ended = false;
+    const handleDone = () => {
+      if (ended || token !== activePlaybackToken) return;
+      ended = true;
+      options.onLoadingChange?.(false);
+      options.onEnd?.();
+    };
+
+    utterance.onstart = () => {
+      if (token !== activePlaybackToken) return;
+      options.onLoadingChange?.(false);
+      options.onStart?.();
+    };
+    utterance.onend = handleDone;
+    utterance.onerror = () => {
+      if (token !== activePlaybackToken) return;
+      options.onError?.('Unable to play speech voice on this device right now.');
+      handleDone();
+    };
 
     window.speechSynthesis.speak(utterance);
-    return { supported: true };
+    window.setTimeout(() => {
+      if (token === activePlaybackToken) {
+        options.onLoadingChange?.(false);
+      }
+    }, 350);
+
+    return { supported: true, source: 'synthesized_tts', message: accentNote };
   } catch {
-    return {
-      supported: false,
-      message: 'Unable to play pronunciation audio right now.',
-    };
+    options.onLoadingChange?.(false);
+    const msg = 'Unable to play pronunciation audio right now.';
+    options.onSourceResolved?.('unavailable', msg);
+    options.onError?.(msg);
+    options.onEnd?.();
+    return { supported: false, source: 'unavailable', message: msg };
   }
 }
 
-export function stopSpeaking(): void {
-  if (isSpeechSupported()) {
-    window.speechSynthesis.cancel();
-  }
-}
-
-export function playAudioOrSpeak(
+export async function playAudioOrSpeak(
   text: string,
   audioUrl?: string,
-  options?: { accent?: 'en-US' | 'en-GB'; rate?: 'slow' | 'normal' }
-): void {
-  if (audioUrl && (!options?.rate || options.rate === 'normal') && options?.accent !== 'en-GB' && typeof Audio !== 'undefined') {
+  options: SpeakOptions = {}
+): Promise<{ supported: boolean; source: PlayedAudioSource; message?: string }> {
+  const cleanText = text.trim();
+  if (!cleanText) {
+    options.onEnd?.();
+    return { supported: false, source: 'unavailable', message: 'No word selected to pronounce.' };
+  }
+
+  stopSpeaking();
+  const token = activePlaybackToken;
+
+  const accent = options.accent || 'en-US';
+  const matchedRecordingUrl = !options.voiceURI
+    ? resolveDictionaryAudioForAccent(accent, audioUrl, options.audioUrls)
+    : undefined;
+
+  if (matchedRecordingUrl && typeof Audio !== 'undefined') {
     try {
-      const audio = new Audio(audioUrl);
-      void audio.play().catch(() => {
-        speakText(text, { rate: options?.rate || 'normal', accent: options?.accent });
-      });
-      return;
+      options.onLoadingChange?.(true);
+      const audio = new Audio(matchedRecordingUrl);
+      audio.playbackRate = options.rate === 'slow' ? 0.72 : typeof options.rate === 'number' ? options.rate : 1;
+      activeAudioElement = audio;
+      audio.onended = () => {
+        if (token !== activePlaybackToken) return;
+        activeAudioElement = null;
+        options.onLoadingChange?.(false);
+        options.onEnd?.();
+      };
+      audio.onerror = () => {
+        if (token !== activePlaybackToken) return;
+        activeAudioElement = null;
+        speakText(cleanText, options);
+      };
+      await audio.play();
+      if (token === activePlaybackToken) {
+        options.onSourceResolved?.('verified_dictionary', `Verified dictionary audio (${accent})`);
+        options.onLoadingChange?.(false);
+        options.onStart?.();
+      }
+      return {
+        supported: true,
+        source: 'verified_dictionary',
+        message: `Verified dictionary audio (${accent})`,
+      };
     } catch {
-      // Fall back to speech synthesis
+      if (token === activePlaybackToken) {
+        activeAudioElement = null;
+      }
     }
   }
-  speakText(text, { rate: options?.rate || 'normal', accent: options?.accent });
+
+  if (options.tryServerTts && cleanText.length <= 120) {
+    try {
+      options.onLoadingChange?.(true);
+      const res = await fetch('/api/pronunciation/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleanText, accent }),
+      });
+      if (res.ok && token === activePlaybackToken) {
+        const data = (await res.json()) as { audioBase64?: string; mimeType?: string };
+        if (data.audioBase64 && typeof Audio !== 'undefined') {
+          const audio = new Audio(`data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`);
+          audio.playbackRate = options.rate === 'slow' ? 0.72 : 1;
+          activeAudioElement = audio;
+          audio.onended = () => {
+            if (token !== activePlaybackToken) return;
+            activeAudioElement = null;
+            options.onLoadingChange?.(false);
+            options.onEnd?.();
+          };
+          await audio.play();
+          const note = `AI synthesized voice (${accent} — not a dictionary recording)`;
+          options.onSourceResolved?.('synthesized_tts', note);
+          options.onLoadingChange?.(false);
+          options.onStart?.();
+          return { supported: true, source: 'synthesized_tts', message: note };
+        }
+      }
+    } catch {
+      // Smoothly fall back to browser speech synthesis below
+    }
+  }
+
+  if (token !== activePlaybackToken) {
+    return { supported: true, source: 'synthesized_tts' };
+  }
+  return speakText(cleanText, options);
 }
 
 export interface BrowserSpeechRecognitionResult {
@@ -97,7 +318,7 @@ export function isSpeechRecognitionSupported(): boolean {
 }
 
 export function listenForPronunciationAttempt(options: {
-  accent?: 'en-US' | 'en-GB';
+  accent?: SpeechAccent;
   onResult: (res: BrowserSpeechRecognitionResult) => void;
   onError: (message: string) => void;
   onEnd?: () => void;
@@ -163,13 +384,24 @@ export function evaluateSpokenMatch(expectedWord: string, spokenTranscript: stri
   if (!cleanSpoken) {
     return { status: 'needs_practice', feedback: 'Try saying the word clearly at a steady pace.' };
   }
-  if (cleanSpoken === cleanExpected || cleanSpoken.split(/\s+/).includes(cleanExpected)) {
+  const spokenWords = cleanSpoken.split(/\s+/);
+  if (cleanSpoken === cleanExpected || spokenWords.includes(cleanExpected)) {
     return {
       status: 'close_match',
-      feedback: `Great job! Your browser recognized "${spokenTranscript}", which closely matches "${expectedWord}".`,
+      feedback: `Good match! Your microphone heard "${spokenTranscript}", which closely aligns with "${expectedWord}".`,
     };
   }
-  // Rough prefix/similarity comparison
+
+  const expectedParts = cleanExpected.split(/\s+/);
+  const matchedWords = expectedParts.filter((w) => spokenWords.includes(w));
+  if (expectedParts.length > 1 && matchedWords.length >= Math.ceil(expectedParts.length * 0.6)) {
+    const missing = expectedParts.filter((w) => !spokenWords.includes(w));
+    return {
+      status: 'partial_match',
+      feedback: `Heard "${spokenTranscript}". Pay closer attention to: ${missing.join(', ')}.`,
+    };
+  }
+
   let matches = 0;
   const maxLen = Math.max(cleanExpected.length, cleanSpoken.length);
   for (let i = 0; i < Math.min(cleanExpected.length, cleanSpoken.length); i++) {
@@ -179,12 +411,11 @@ export function evaluateSpokenMatch(expectedWord: string, spokenTranscript: stri
   if (ratio >= 0.55 || cleanSpoken.slice(0, 3) === cleanExpected.slice(0, 3)) {
     return {
       status: 'partial_match',
-      feedback: `Close attempt ("${spokenTranscript}"). Focus on the stressed syllable in "${expectedWord}" and try the slow audio once.`,
+      feedback: `Close attempt ("${spokenTranscript}"). Notice the difference with "${expectedWord}" and try the slow audio once.`,
     };
   }
   return {
     status: 'needs_practice',
-    feedback: `Heard "${spokenTranscript}". Listen to the slow syllable breakdown for "${expectedWord}" and try again gently.`,
+    feedback: `Heard "${spokenTranscript}" instead of "${expectedWord}". Listen slowly to each syllable and try again.`,
   };
 }
-

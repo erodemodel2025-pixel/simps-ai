@@ -27,11 +27,11 @@ export const TamilMeaning: React.FC<TamilMeaningProps> = ({
   return (
     <section
       aria-label="Tamil Meaning"
-      className="rounded-2xl bg-[var(--accent-soft)]/55 border border-[var(--accent-primary)]/20 p-5 sm:p-6 space-y-2"
+      className="border-y border-[var(--border-subtle)] bg-[var(--bg-subtle)]/45 px-4 sm:px-5 py-4 space-y-1.5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
-          தமிழ் பொருள்
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
+          தமிழ் பொருள் · Tamil Meaning
         </h3>
         {tamilNeedsReview && (
           <span className="text-[11px] text-amber-700 dark:text-amber-300">
@@ -40,12 +40,12 @@ export const TamilMeaning: React.FC<TamilMeaningProps> = ({
         )}
       </div>
 
-      <p className="font-tamil text-2xl sm:text-3xl font-bold text-[var(--text-primary)] leading-snug">
+      <p className="font-tamil text-lg sm:text-xl font-semibold text-[var(--text-primary)] leading-snug">
         {cleanPrimaryTamil}
       </p>
 
       {showExplanation && (
-        <p className="font-tamil text-sm text-[var(--text-secondary)] leading-relaxed max-w-[60ch]">
+        <p className="font-tamil text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
           {tamilSimpleExplanation}
         </p>
       )}

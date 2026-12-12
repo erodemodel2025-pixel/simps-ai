@@ -38,7 +38,7 @@ function renderHighlightedPrefix(word: string, query: string): React.ReactNode {
   return (
     <>
       {before}
-      <span className="font-extrabold text-[var(--accent-primary)]">{match}</span>
+      <span className="font-bold text-[var(--accent-primary)]">{match}</span>
       {after}
     </>
   );
@@ -58,6 +58,8 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<DropdownLayout | null>(null);
 
+  const hasVisibleContent = query.trim().length >= 2 && (loading || items.length > 0);
+
   const updatePosition = useCallback(() => {
     const anchor = anchorRef.current;
     if (!anchor) return;
@@ -69,7 +71,7 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
     const spaceAbove = rect.top - 12;
     const openUpward = spaceBelow < 240 && spaceAbove > spaceBelow;
     const available = openUpward ? spaceAbove : spaceBelow;
-    const maxHeight = Math.max(160, Math.min(340, available));
+    const maxHeight = Math.max(160, Math.min(360, available));
 
     const clampedLeft = Math.max(8, Math.min(rect.left, viewportWidth - rect.width - 8));
     const clampedWidth = Math.min(rect.width, viewportWidth - 16);
@@ -92,9 +94,9 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
   }, [anchorRef]);
 
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || !hasVisibleContent) return;
     updatePosition();
-  }, [open, items.length, loading, updatePosition]);
+  }, [open, hasVisibleContent, items.length, loading, updatePosition]);
 
   useEffect(() => {
     if (!open) return;
@@ -129,7 +131,7 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
     };
   }, [open, anchorRef, onClose, updatePosition]);
 
-  if (typeof document === 'undefined' || !open || (!loading && items.length === 0) || !layout) {
+  if (typeof document === 'undefined' || !open || !hasVisibleContent || !layout) {
     return null;
   }
 
@@ -144,7 +146,7 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
         bottom: layout.bottom !== undefined ? `${layout.bottom}px` : undefined,
         maxHeight: `${layout.maxHeight}px`,
       }}
-      className="z-[9999] pointer-events-auto overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-2xl"
+      className="z-[9999] pointer-events-auto overflow-y-auto rounded-[var(--theme-radius-card)] border border-[var(--border-strong)] bg-[var(--bg-elevated)]"
     >
       {loading && items.length === 0 ? (
         <div className="flex items-center gap-2.5 px-4 py-3 text-xs font-medium text-[var(--text-muted)]">
@@ -152,7 +154,7 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
           <span>Finding dictionary matches...</span>
         </div>
       ) : (
-        <ul role="listbox" aria-label="Dictionary suggestions" className="divide-y divide-[var(--border-subtle)]/60 py-1">
+        <ul role="listbox" aria-label="Dictionary suggestions" className="divide-y divide-[var(--border-subtle)] py-1">
           {items.map((item, idx) => {
             const isActive = idx === activeIndex;
             return (
@@ -179,6 +181,16 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
                       {item.partOfSpeech && (
                         <span className="text-[11px] font-medium lowercase text-[var(--text-muted)] shrink-0">
                           {item.partOfSpeech}
+                        </span>
+                      )}
+                      {item.matchType && item.matchType !== 'spelling' && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)] shrink-0">
+                          {item.matchType}
+                        </span>
+                      )}
+                      {item.ipa && (
+                        <span className="hidden sm:inline font-mono text-[10px] text-[var(--text-muted)] shrink-0">
+                          {item.ipa}
                         </span>
                       )}
                     </div>
@@ -209,3 +221,4 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
     document.body
   );
 };
+

@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AboutPage } from './components/AboutPage';
 import { ContactPage } from './components/ContactPage';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer, type AppRoute } from './components/Footer';
 import { HomePage } from './components/HomePage';
 import { MascotVisibilityProvider } from './components/MascotVisibilityContext';
@@ -15,6 +16,7 @@ import { configureSoundFeedback, playSoundCue } from './lib/soundFeedback';
 import {
   applyThemeClass,
   clearAllResearchData,
+  DEFAULT_COLLECTIONS,
   DEFAULT_LEARNING_PROFILE,
   loadPreferences,
   loadWordRecords,
@@ -25,6 +27,7 @@ import {
 import type {
   AnniyanCaseRecord,
   LearningProfile,
+  QuizResultSummary,
   StudentLevel,
   UserPreferences,
 } from './shared/types';
@@ -32,12 +35,6 @@ import type {
 // Lazy-loaded heavy studios for fast initial homepage render
 const WordExplorer = lazy(() =>
   import('./components/WordExplorer').then((m) => ({ default: m.WordExplorer }))
-);
-const LearningAssistant = lazy(() =>
-  import('./components/LearningAssistant').then((m) => ({ default: m.LearningAssistant }))
-);
-const StoryWeaverStudio = lazy(() =>
-  import('./components/StoryWeaverStudio').then((m) => ({ default: m.StoryWeaverStudio }))
 );
 const ReverseDictionary = lazy(() =>
   import('./components/ReverseDictionary').then((m) => ({ default: m.ReverseDictionary }))
@@ -58,7 +55,6 @@ export default function App() {
   const [route, setRoute] = useState<AppRoute>('home');
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [explorerQuery, setExplorerQuery] = useState<string>('');
-  const [storySeedWords, setStorySeedWords] = useState<string[] | undefined>(undefined);
   const [activeLabTool, setActiveLabTool] = useState<LabToolId>('curations');
 
   const [prefs, setPrefs] = useState<UserPreferences>(() => loadPreferences());
@@ -97,7 +93,7 @@ export default function App() {
   const handleToggleTheme = () => {
     setPrefs((prev) => ({
       ...prev,
-      theme: prev.theme === 'dark' || prev.theme === 'anime' ? 'light' : 'dark',
+      theme: prev.theme === 'oxford' ? 'neon' : prev.theme === 'neon' ? 'swiss' : 'oxford',
     }));
   };
 
@@ -108,11 +104,6 @@ export default function App() {
   const handleExploreInput = (query: string) => {
     setExplorerQuery(query);
     navigate('explore');
-  };
-
-  const handleOpenStoryWithWords = (words: string[]) => {
-    setStorySeedWords(words);
-    navigate('story');
   };
 
   const handleOpenLabTool = (tool: LabToolId) => {
@@ -147,9 +138,14 @@ export default function App() {
       const existing = (prev.searchHistory || []).filter(
         (h) => h.toLowerCase() !== clean.toLowerCase()
       );
+      const countKey = clean.toLowerCase();
       return {
         ...prev,
         searchHistory: [clean, ...existing].slice(0, 12),
+        searchCounts: {
+          ...(prev.searchCounts || {}),
+          [countKey]: ((prev.searchCounts || {})[countKey] || 0) + 1,
+        },
       };
     });
   };
@@ -168,13 +164,39 @@ export default function App() {
     });
   };
 
-  const handleRecordPronunciation = () => {
+  const handleRecordPronunciation = (word?: string, accent: 'en-US' | 'en-GB' | 'en-IN' = activeProfile.preferredAccent) => {
     if (!activeProfile.trackingEnabled) return;
     playSoundCue('complete');
     setPrefs((prev) => ({
       ...prev,
       pronunciationSessionsCompleted: (prev.pronunciationSessionsCompleted || 0) + 1,
+      pronunciationHistory: word
+        ? [
+            {
+              word,
+              accent,
+              practicedAt: new Date().toISOString(),
+              matchStatus: 'listened' as const,
+            },
+            ...(prev.pronunciationHistory || []),
+          ].slice(0, 30)
+        : prev.pronunciationHistory || [],
     }));
+  };
+
+  const handleTogglePersonalPronunciationWord = (word: string) => {
+    const clean = word.trim();
+    if (!clean) return;
+    setPrefs((prev) => {
+      const list = prev.personalPronunciationWords || [];
+      const exists = list.some((w) => w.toLowerCase() === clean.toLowerCase());
+      return {
+        ...prev,
+        personalPronunciationWords: exists
+          ? list.filter((w) => w.toLowerCase() !== clean.toLowerCase())
+          : [clean, ...list].slice(0, 40),
+      };
+    });
   };
 
   const handleSaveReviewCard = (card: {
@@ -183,6 +205,8 @@ export default function App() {
     englishMeaning: string;
     tamilMeaning: string;
     ipa: string;
+    exampleSentence?: string;
+    category?: string;
   }) => {
     if (!activeProfile.trackingEnabled) return;
     setPrefs((prev) => {
@@ -196,16 +220,88 @@ export default function App() {
           ),
         };
       }
-      const scheduled = scheduleNextReview(
-        { ...card, intervalDays: 1, reviewCount: 0 },
-        'moderate',
-        3
-      );
+      const scheduled = {
+        ...scheduleNextReview(
+          { ...card, intervalDays: 1, reviewCount: 0 },
+          'moderate',
+          3
+        ),
+        exampleSentence: card.exampleSentence,
+        pronunciation: card.ipa,
+        category: card.category,
+        dateSaved: new Date().toISOString(),
+      };
       return {
         ...prev,
         savedReviewCards: [scheduled, ...existingList].slice(0, 50),
       };
     });
+  };
+
+  const handleUpdateDictionaryNote = (word: string, notes: string) => {
+    setPrefs((prev) => ({
+      ...prev,
+      savedReviewCards: (prev.savedReviewCards || []).map((c) =>
+        c.word.toLowerCase() === word.toLowerCase() ? { ...c, personalNotes: notes } : c
+      ),
+    }));
+  };
+
+  const handleRemoveDictionaryWord = (word: string) => {
+    setPrefs((prev) => ({
+      ...prev,
+      savedReviewCards: (prev.savedReviewCards || []).filter(
+        (c) => c.word.toLowerCase() !== word.toLowerCase()
+      ),
+    }));
+  };
+
+  const handleCreateCollection = (name: string, description = '') => {
+    const clean = name.trim();
+    if (!clean) return;
+    setPrefs((prev) => ({
+      ...prev,
+      vocabularyCollections: [
+        ...(prev.vocabularyCollections || DEFAULT_COLLECTIONS),
+        {
+          id: `custom_${Date.now()}`,
+          name: clean,
+          description: description || undefined,
+          color: '#7C3AED',
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    }));
+  };
+
+  const handleDeleteCollection = (collectionId: string) => {
+    setPrefs((prev) => ({
+      ...prev,
+      vocabularyCollections: (prev.vocabularyCollections || DEFAULT_COLLECTIONS).filter(
+        (col) => col.id !== collectionId
+      ),
+      savedReviewCards: (prev.savedReviewCards || []).map((card) => ({
+        ...card,
+        collectionIds: (card.collectionIds || []).filter((id) => id !== collectionId),
+      })),
+    }));
+  };
+
+  const handleToggleWordCollection = (word: string, collectionId: string) => {
+    setPrefs((prev) => ({
+      ...prev,
+      savedReviewCards: (prev.savedReviewCards || []).map((card) => {
+        if (card.word.toLowerCase() !== word.toLowerCase()) return card;
+        const current = card.collectionIds || [];
+        const exists = current.includes(collectionId);
+        return {
+          ...card,
+          collectionIds: exists
+            ? current.filter((id) => id !== collectionId)
+            : [...current, collectionId],
+        };
+      }),
+    }));
   };
 
   const handleReviewFeedback = (
@@ -218,7 +314,10 @@ export default function App() {
       const existingList = prev.savedReviewCards || [];
       const updated = existingList.map((card) =>
         card.word.toLowerCase() === word.toLowerCase()
-          ? scheduleNextReview(card, difficultyFeedback, confidence)
+          ? {
+              ...card,
+              ...scheduleNextReview(card, difficultyFeedback, confidence),
+            }
           : card
       );
       return {
@@ -248,6 +347,25 @@ export default function App() {
         grammarTopicsCompleted: [...prev.grammarTopicsCompleted, topicId],
       };
     });
+  };
+
+  const handleRecordGrammarMistake = (topicLabel: string) => {
+    const clean = topicLabel.trim();
+    if (!clean) return;
+    setPrefs((prev) => ({
+      ...prev,
+      grammarMistakeAreas: {
+        ...(prev.grammarMistakeAreas || {}),
+        [clean]: ((prev.grammarMistakeAreas || {})[clean] || 0) + 1,
+      },
+    }));
+  };
+
+  const handleCompleteQuiz = (summary: QuizResultSummary) => {
+    setPrefs((prev) => ({
+      ...prev,
+      quizHistory: [summary, ...(prev.quizHistory || [])].slice(0, 20),
+    }));
   };
 
   const handleReadingCompleted = () => {
@@ -290,24 +408,24 @@ export default function App() {
           onNavigate={navigate}
         />
 
-        <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-7 sm:px-6 sm:py-9">
-          <Suspense
-            fallback={
-              <SimpsLoadingState
-                headline="Entering Studio..."
-                subtitle="Preparing your workspace environment."
-              />
-            }
-          >
-            <motion.div
-              key={route}
-              initial={{ opacity: 0, y: transitionDuration > 0 ? 6 : 0 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: transitionDuration, ease: 'easeOut' }}
+        <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-7 sm:px-6 sm:py-9 pb-24 lg:pb-9">
+          <ErrorBoundary onReset={() => setRoute('home')}>
+            <Suspense
+              fallback={
+                <SimpsLoadingState
+                  headline="Entering Studio..."
+                  subtitle="Preparing your workspace environment."
+                />
+              }
             >
+              <motion.div
+                key={route}
+                initial={{ opacity: 0, y: transitionDuration > 0 ? 6 : 0 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: transitionDuration, ease: 'easeOut' }}
+              >
               {route === 'home' && (
                 <HomePage
-                  searchHistory={prefs.searchHistory}
                   onExploreInput={handleExploreInput}
                   onOpenRoute={navigate}
                   onOpenLabTool={handleOpenLabTool}
@@ -318,42 +436,15 @@ export default function App() {
                 <WordExplorer
                   level={prefs.level}
                   initialQuery={explorerQuery}
-                  recentSearches={prefs.searchHistory}
                   preferredAccent={activeProfile.preferredAccent}
                   isSavedForReview={(w) =>
                     (prefs.savedReviewCards || []).some((c) => c.word.toLowerCase() === w.toLowerCase())
                   }
                   onSaveForReview={handleSaveReviewCard}
-                  onTeachInStory={handleOpenStoryWithWords}
+                  onOpenPronunciationStudio={() => handleOpenLabTool('pronunciation')}
                   onPracticeRecorded={handleRecordPronunciation}
                   onRecordSearch={handleRecordSearch}
                   onWordExplored={handleWordExplored}
-                />
-              )}
-
-              {route === 'assistant' && (
-                <LearningAssistant
-                  level={prefs.level}
-                  profile={activeProfile}
-                  savedReviewCards={prefs.savedReviewCards || []}
-                  wordsExplored={prefs.wordsExplored}
-                  pronunciationSessionsCompleted={prefs.pronunciationSessionsCompleted || 0}
-                  onUpdateProfile={handleUpdateLearningProfile}
-                  onSaveReviewCard={handleSaveReviewCard}
-                  onReviewFeedback={handleReviewFeedback}
-                  onClearLocalData={handleClearAllData}
-                  onExploreWord={handleExploreInput}
-                  onOpenStoryWithWords={handleOpenStoryWithWords}
-                  onRecordPronunciation={handleRecordPronunciation}
-                />
-              )}
-
-              {route === 'story' && (
-                <StoryWeaverStudio
-                  level={prefs.level}
-                  accent={activeProfile.preferredAccent}
-                  initialWords={storySeedWords}
-                  onExploreWord={handleExploreInput}
                 />
               )}
 
@@ -378,6 +469,28 @@ export default function App() {
                   onReadingCompleted={handleReadingCompleted}
                   onOpenWordExplorer={handleExploreInput}
                   onOpenReverse={() => navigate('reverse')}
+                  savedReviewCards={prefs.savedReviewCards || []}
+                  onSaveToDictionary={handleSaveReviewCard}
+                  onUpdateDictionaryNote={handleUpdateDictionaryNote}
+                  onRemoveDictionaryWord={handleRemoveDictionaryWord}
+                  onReviewFeedback={handleReviewFeedback}
+                  preferredAccent={activeProfile.preferredAccent}
+                  onAccentChange={(accent) =>
+                    handleUpdateLearningProfile({ ...activeProfile, preferredAccent: accent })
+                  }
+                  personalPronunciationWords={prefs.personalPronunciationWords || []}
+                  pronunciationHistory={prefs.pronunciationHistory || []}
+                  onTogglePersonalPronunciationWord={handleTogglePersonalPronunciationWord}
+                  onLogPronunciationPractice={handleRecordPronunciation}
+                  grammarMistakeAreas={prefs.grammarMistakeAreas || {}}
+                  quizHistory={prefs.quizHistory || []}
+                  onRecordGrammarMistake={handleRecordGrammarMistake}
+                  onCompleteQuiz={handleCompleteQuiz}
+                  vocabularyCollections={prefs.vocabularyCollections || DEFAULT_COLLECTIONS}
+                  searchHistory={prefs.searchHistory || []}
+                  onCreateCollection={handleCreateCollection}
+                  onDeleteCollection={handleDeleteCollection}
+                  onToggleWordCollection={handleToggleWordCollection}
                 />
               )}
 
@@ -386,8 +499,9 @@ export default function App() {
               {route === 'privacy' && <PrivacyPage onClearAllData={handleClearAllData} />}
 
               {route === 'contact' && <ContactPage onNavigate={navigate} />}
-            </motion.div>
-          </Suspense>
+              </motion.div>
+            </Suspense>
+          </ErrorBoundary>
         </main>
 
         <Footer onNavigate={navigate} />

@@ -5,8 +5,8 @@ import {
   FlaskConical,
   Menu,
   Moon,
+  Search,
   SlidersHorizontal,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -23,11 +23,15 @@ interface NavbarProps {
   onNavigate: (route: AppRoute) => void;
 }
 
-const NAV_LINKS: { id: AppRoute; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
+const NAV_LINKS: {
+  id: AppRoute;
+  label: string;
+  shortLabel: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
   { id: 'home', label: 'Discover', shortLabel: 'Discover', icon: Compass },
   { id: 'explore', label: 'Word Explorer', shortLabel: 'Explorer', icon: BookOpen },
-  { id: 'assistant', label: 'Learning Assistant', shortLabel: 'Assistant', icon: Sparkles },
-  { id: 'story', label: 'Story Lab', shortLabel: 'Story', icon: BookOpen },
+  { id: 'reverse', label: 'Reverse', shortLabel: 'Reverse', icon: Search },
   { id: 'wordlab', label: 'Word Lab', shortLabel: 'Lab', icon: FlaskConical },
 ];
 
@@ -40,7 +44,11 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const isDarkTheme = theme === 'dark' || theme === 'anime';
+  const isDarkTheme = theme === 'neon';
+  const themeLabel =
+    theme === 'oxford' ? 'Oxford Editorial' : theme === 'neon' ? 'Neon Intelligence' : 'Swiss Minimal';
+  const nextThemeLabel =
+    theme === 'oxford' ? 'Neon Intelligence' : theme === 'neon' ? 'Swiss Minimal' : 'Oxford Editorial';
 
   const go = (route: AppRoute) => {
     playSoundCue('navigate');
@@ -50,11 +58,11 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-md text-[var(--text-primary)]">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
         <button
           type="button"
           onClick={() => go('home')}
-          className="flex items-center whitespace-nowrap shrink-0 rounded-xl focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+          className="flex items-center whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
           aria-label="SIMPS AI Home"
         >
           <SimpsLogo size="md" />
@@ -62,7 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-6 text-sm font-semibold text-[var(--text-secondary)]"
+          className="hidden lg:flex items-center gap-7 text-sm font-medium text-[var(--text-secondary)]"
         >
           {NAV_LINKS.map((item) => {
             const active = currentRoute === item.id;
@@ -73,7 +81,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onClick={() => go(item.id)}
                 className={`relative whitespace-nowrap shrink-0 py-1.5 transition-colors ${
                   active
-                    ? 'text-[var(--text-primary)]'
+                    ? 'font-semibold text-[var(--text-primary)]'
                     : 'hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -81,7 +89,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 -bottom-[1px] h-0.5 rounded-full bg-[var(--accent-primary)]"
+                    className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--accent-primary)]"
                   />
                 )}
               </button>
@@ -96,11 +104,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               playSoundCue('tap');
               onToggleTheme();
             }}
-            aria-label={isDarkTheme ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            title={isDarkTheme ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            aria-label={`Current theme: ${themeLabel}. Switch to ${nextThemeLabel}`}
+            title={`Theme: ${themeLabel} (click to switch to ${nextThemeLabel})`}
+            className="theme-control inline-flex h-9 items-center gap-1.5 border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors whitespace-nowrap shrink-0"
           >
-            {isDarkTheme ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+            {isDarkTheme ? <Sun className="h-3.5 w-3.5 text-violet-400" /> : <Moon className="h-3.5 w-3.5" />}
+            <span className="hidden sm:inline">
+              {theme === 'oxford' ? 'Oxford' : theme === 'neon' ? 'Neon' : 'Swiss'}
+            </span>
           </button>
 
           <button
@@ -109,9 +120,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               playSoundCue('tap');
               onOpenPreferences();
             }}
-            aria-label="Customize visual theme and reading settings"
-            title="Customize theme, mascots, sound & reading size"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors"
+            aria-label="Open theme and reading settings"
+            title="Theme & Reading Settings"
+            className="theme-control inline-flex h-9 w-9 items-center justify-center border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] transition-colors shrink-0"
           >
             <SlidersHorizontal className="h-4 w-4" />
           </button>
@@ -119,9 +130,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={() => go('explore')}
-            className="hidden sm:inline-flex items-center justify-center rounded-xl bg-[var(--accent-primary)] hover:opacity-92 px-4 py-2 text-xs font-bold text-white transition-all whitespace-nowrap shrink-0"
+            className="theme-control hidden sm:inline-flex items-center justify-center bg-[var(--accent-primary)] hover:opacity-92 px-4 py-2 text-xs font-semibold text-white transition-opacity whitespace-nowrap shrink-0"
           >
-            Explore Words
+            Look Up Word
           </button>
 
           <button
@@ -129,7 +140,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => setMobileOpen((v) => !v)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
-            className="inline-flex lg:hidden h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+            className="theme-control inline-flex lg:hidden h-9 w-9 items-center justify-center border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -143,7 +154,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               key={item.id}
               type="button"
               onClick={() => go(item.id)}
-              className={`block w-full rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+              className={`theme-control block w-full px-3.5 py-2.5 text-left text-sm font-semibold ${
                 currentRoute === item.id
                   ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
                   : 'text-[var(--text-primary)]'
@@ -167,7 +178,7 @@ export const MobileBottomNav: React.FC<{
       aria-label="Mobile quick navigation"
       className="fixed inset-x-0 bottom-0 z-30 lg:hidden border-t border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-md"
     >
-      <div className="mx-auto grid max-w-md grid-cols-5">
+      <div className="mx-auto grid max-w-md grid-cols-4">
         {NAV_LINKS.map((item) => {
           const Icon = item.icon;
           const active = currentRoute === item.id;
@@ -186,7 +197,7 @@ export const MobileBottomNav: React.FC<{
               }`}
             >
               <Icon className="h-4 w-4" />
-              <span className="truncate max-w-[60px]">{item.shortLabel}</span>
+              <span className="truncate max-w-[68px]">{item.shortLabel}</span>
             </button>
           );
         })}

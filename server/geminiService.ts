@@ -22,12 +22,22 @@ import type {
   WordEnhanceMode,
   WordEnhanceResult,
   WordExplorationResult,
+  WritingTone,
 } from '../src/shared/types.ts';
 import { ensureThreeVerifiedExamples } from './agents/exampleAgent.ts';
 import { finalizeAndAuditDossier } from './agents/qaAgent.ts';
 import { resolveAndVerifyTamilTranslation } from './agents/tamilAgent.ts';
 import { buildVisualPrompt, planVisualSearch, verifyVisualCandidate } from './agents/visualAgents.ts';
 import { fetchFullDictionaryData } from './dictionaryService.ts';
+import {
+  buildDeterministicConnectionGraph,
+  buildDeterministicEnhanceInsight,
+  buildDeterministicSVOAnalysis,
+  buildDeterministicTrainerTopic,
+  buildDeterministicWordComparison,
+  buildDeterministicWritingAssist,
+  runDeterministicGrammarCheck,
+} from './fallbacks.ts';
 import { retrieveRelevantVisuals } from './imageService.ts';
 import {
   extractSafeJson,
@@ -129,6 +139,55 @@ function getClient(): GoogleGenAI {
       },
     },
   });
+}
+
+export async function synthesizePronunciationTts(
+  text: string,
+  accent: 'en-US' | 'en-GB' | 'en-IN' = 'en-US'
+): Promise<{ audioBase64: string; mimeType: string; accent: string }> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    throw new MissingApiKeyError();
+  }
+  if (!isAiQuotaAvailable()) {
+    throw new QuotaExhaustedError();
+  }
+
+  const ttsAi = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+  const voiceName =
+    accent === 'en-GB' ? 'Kore' : accent === 'en-IN' ? 'Aoede' : 'Puck';
+
+  try {
+    const response = await ttsAi.models.generateContent({
+      model: 'gemini-3.8-flash-lite-tts',
+      contents: `Pronounce clearly for an English learner: ${text}`,
+      config: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: {
+              voiceName,
+            },
+          },
+        },
+      },
+    });
+    const part = response.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+    if (!part?.inlineData?.data) {
+      throw new Error('TTS audio payload unavailable');
+    }
+    return {
+      audioBase64: part.inlineData.data,
+      mimeType: part.inlineData.mimeType || 'audio/wav',
+      accent,
+    };
+  } catch (error) {
+    if (isQuotaError(error)) {
+      quotaCooldownUntil = Date.now() + 1000 * 60 * 10;
+      throw new QuotaExhaustedError();
+    }
+    throw error;
+  }
 }
 
 async function generateStructuredJson<T>(
@@ -730,9 +789,13 @@ export async function correctGrammar(
     ],
   };
 
+  if (!isAiQuotaAvailable()) {
+    return runDeterministicGrammarCheck(text, mode, level);
+  }
+
   const modeInstruction =
     mode === 'correct'
-      ? 'Fix all grammar, spelling, punctuation, tense, and agreement mistakes while preserving the student’s original meaning.'
+      ? 'Fix all grammar, spelling, punctuation, tense, and agreement mistakes while preserving the student’s original meaning. If the sentence is already correct, return hasErrors=false and corrected identical to original.'
       : mode === 'explain'
         ? 'Identify every mistake and provide crystal-clear step-by-step English and Tamil rule explanations.'
         : 'Fix any errors and also polish the sentence into clearer, natural English while keeping the student’s exact intended meaning.';
@@ -741,10 +804,18 @@ export async function correctGrammar(
 ${modeInstruction}
 Student text: ${wrapUntrustedStudentText(text)}`;
 
-  return generateStructuredJson<GrammarCorrectionResult>(SYSTEM_EDU_RULES, prompt, schema);
+  try {
+    return await generateStructuredJson<GrammarCorrectionResult>(SYSTEM_EDU_RULES, prompt, schema);
+  } catch {
+    return runDeterministicGrammarCheck(text, mode, level);
+  }
 }
 
 export async function analyzeSVO(sentence: string, level: StudentLevel): Promise<SVOAnalysisResult> {
+  if (!isAiQuotaAvailable()) {
+    return buildDeterministicSVOAnalysis(sentence, level);
+  }
+
   const schema = {
     type: Type.OBJECT,
     properties: {
@@ -833,6 +904,62 @@ export async function analyzeSVO(sentence: string, level: StudentLevel): Promise
         required: ['subjectTamil', 'verbTamil', 'objectOrComplementTamil', 'fullMeaningTamil'],
       },
       structureExplanation: { type: Type.STRING },
+      predicate: { type: Type.STRING },
+      directObject: { type: Type.STRING },
+      indirectObject: { type: Type.STRING },
+      clauses: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: { type: { type: Type.STRING }, text: { type: Type.STRING } },
+          required: ['type', 'text'],
+        },
+      },
+      phrases: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: { type: { type: Type.STRING }, text: { type: Type.STRING } },
+          required: ['type', 'text'],
+        },
+      },
+      grammarMistakes: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            issue: { type: Type.STRING },
+            correction: { type: Type.STRING },
+            explanation: { type: Type.STRING },
+          },
+          required: ['issue', 'correction', 'explanation'],
+        },
+      },
+      correctedSentence: { type: Type.STRING },
+      isAlreadyCorrect: { type: Type.BOOLEAN },
+      alternatives: {
+        type: Type.OBJECT,
+        properties: {
+          simpler: { type: Type.STRING },
+          advanced: { type: Type.STRING },
+          conversational: { type: Type.STRING },
+          formal: { type: Type.STRING },
+        },
+        required: ['simpler', 'advanced', 'conversational', 'formal'],
+      },
+      advancedVocabularyAlternatives: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            original: { type: Type.STRING },
+            upgraded: { type: Type.STRING },
+            nuance: { type: Type.STRING },
+            tamilMeaning: { type: Type.STRING },
+          },
+          required: ['original', 'upgraded', 'nuance', 'tamilMeaning'],
+        },
+      },
     },
     required: [
       'sentence',
@@ -846,18 +973,31 @@ export async function analyzeSVO(sentence: string, level: StudentLevel): Promise
       'components',
       'tamilBreakdown',
       'structureExplanation',
+      'predicate',
+      'clauses',
+      'phrases',
+      'grammarMistakes',
+      'correctedSentence',
+      'isAlreadyCorrect',
+      'alternatives',
+      'advancedVocabularyAlternatives',
     ],
   };
 
-  const prompt = `Perform a complete SVO and grammatical structure breakdown for a ${level} student.
+  const prompt = `Perform a complete Sentence Intelligence & SVO grammatical analysis for a ${level} student.
 Sentence: ${wrapUntrustedStudentText(sentence)}
 Rules:
-- Identify the exact pattern (SVO, SV, SVC, SVOO, SVOC, Passive, Question, Imperative, Compound, or Complex).
-- Break down every word/phrase in "tokens" in exact sentence order so the student sees color-coded tags.
-- If the sentence has NO direct object (e.g. "The children are happy." = SVC, or "Close the door." = Imperative VO with implied "you", or "Birds fly." = SV), clearly set hasObject accordingly and explain why in noObjectReason.
-- Provide clear Tamil labels (e.g. Subject = செயலைச் செய்பவர், Verb = செயலைக் குறிக்கும் சொல், Object = செயலால் பாதிக்கப்படும் பொருள் அல்லது நபர்).`;
+- Identify the exact pattern (SVO, SV, SVC, SVOO, SVOC, Passive, Question, Imperative, Compound, or Complex), tense, predicate, directObject, indirectObject, clauses, and phrases.
+- Check grammar, punctuation, tense, and word choice mistakes honestly in grammarMistakes. If already correct, set isAlreadyCorrect=true, grammarMistakes=[], and keep correctedSentence identical to the original sentence without unnecessary edits.
+- Provide 4 natural stylistic alternatives preserving meaning: simpler, advanced, conversational, formal.
+- Provide 2-4 optional advancedVocabularyAlternatives upgrading common words in the sentence with nuance and Tamil meaning.
+- Break down every word in "tokens" in exact order and provide clear Tamil labels.`;
 
-  return generateStructuredJson<SVOAnalysisResult>(SYSTEM_EDU_RULES, prompt, schema);
+  try {
+    return await generateStructuredJson<SVOAnalysisResult>(SYSTEM_EDU_RULES, prompt, schema);
+  } catch {
+    return buildDeterministicSVOAnalysis(sentence, level);
+  }
 }
 
 export async function generateReadingPassage(options: {
@@ -1109,13 +1249,34 @@ export async function assistWriting(options: {
   topic: string;
   studentDraft: string;
   level: StudentLevel;
+  tone?: WritingTone;
 }): Promise<CreativeWritingResult> {
+  if (!isAiQuotaAvailable()) {
+    return buildDeterministicWritingAssist(options);
+  }
+
   const schema = {
     type: Type.OBJECT,
     properties: {
       mode: {
         type: Type.STRING,
-        enum: ['ideas', 'outline', 'improve', 'mistakes', 'vocabulary', 'next_sentence'],
+        enum: [
+          'ideas',
+          'outline',
+          'improve',
+          'mistakes',
+          'vocabulary',
+          'next_sentence',
+          'paragraph_correct',
+          'essay_improve',
+          'email_write',
+          'formal_letter',
+          'informal_message',
+          'summarize',
+          'simplify',
+          'tone_adjust',
+          'grammar_check',
+        ],
       },
       title: { type: Type.STRING },
       guidance: { type: Type.STRING },
@@ -1135,6 +1296,7 @@ export async function assistWriting(options: {
         },
       },
       improvedDraft: { type: Type.STRING },
+      changesSummary: { type: Type.ARRAY, items: { type: Type.STRING } },
       mistakeNotes: { type: Type.ARRAY, items: { type: Type.STRING } },
       nextSentenceOptions: { type: Type.ARRAY, items: { type: Type.STRING } },
       encouragement: { type: Type.STRING },
@@ -1147,22 +1309,35 @@ export async function assistWriting(options: {
       'outline',
       'vocabularySuggestions',
       'improvedDraft',
+      'changesSummary',
       'mistakeNotes',
       'nextSentenceOptions',
       'encouragement',
     ],
   };
 
-  const prompt = `Assist a ${options.level} student in the Creative Writing Studio.
+  const prompt = `Assist a ${options.level} student in the AI English Writing Studio.
 Genre: ${options.genre}
 Mode: ${options.mode}
+Target Tone: ${options.tone || 'Neutral'}
 Topic/Prompt: ${wrapUntrustedStudentText(options.topic || 'Student choice')}
 Student's Draft: ${wrapUntrustedStudentText(options.studentDraft || '(No draft written yet)')}
 
-Important Coaching Rule:
-Do NOT overwrite the student's voice or write the whole assignment for them when mode is "ideas", "outline", or "next_sentence". Guide and empower them! Only produce improvedDraft when mode is "improve" (and still preserve their original ideas). Provide helpful Tamil tips.`;
+Important Coaching Rules:
+- Preserve the student's voice and ideas; explain why each revision in changesSummary improves clarity, grammar, or tone.
+- When mode is "ideas", "outline", or "next_sentence", guide rather than overwriting their assignment.
+- For email_write, formal_letter, informal_message, summarize, simplify, paragraph_correct, essay_improve, grammar_check, and tone_adjust, produce an accurate improvedDraft respecting Target Tone (${options.tone || 'Neutral'}) and list every change clearly in changesSummary.`;
 
-  return generateStructuredJson<CreativeWritingResult>(SYSTEM_EDU_RULES, prompt, schema);
+  try {
+    const res = await generateStructuredJson<CreativeWritingResult>(SYSTEM_EDU_RULES, prompt, schema);
+    return {
+      ...res,
+      originalDraft: options.studentDraft || options.topic,
+      toneApplied: options.tone || 'Neutral',
+    };
+  } catch {
+    return buildDeterministicWritingAssist(options);
+  }
 }
 
 
@@ -1171,6 +1346,10 @@ export async function generateTrainerTopic(
   level: StudentLevel,
   customFocus?: string
 ): Promise<TrainerCollectionResult> {
+  if (!isAiQuotaAvailable()) {
+    return buildDeterministicTrainerTopic(category, level, customFocus);
+  }
+
   const schema = {
     type: Type.OBJECT,
     properties: {
@@ -1178,12 +1357,22 @@ export async function generateTrainerTopic(
         type: Type.STRING,
         enum: [
           'word_of_day',
+          'beginner',
+          'intermediate',
+          'advanced',
           'academic',
+          'professional',
+          'scientific',
+          'literary',
+          'everyday',
           'daily_use',
           'formal_informal',
           'confused_words',
           'idioms',
           'phrasal_verbs',
+          'slang',
+          'descriptive_adjectives',
+          'powerful_verbs',
           'collocations',
           'affixes_roots',
         ],
@@ -1199,6 +1388,7 @@ export async function generateTrainerTopic(
             subtitle: { type: Type.STRING },
             phonetic: { type: Type.STRING },
             partOfSpeech: { type: Type.STRING },
+            difficulty: { type: Type.STRING, enum: ['Beginner', 'Intermediate', 'Advanced'] },
             englishMeaning: { type: Type.STRING },
             tamilMeaning: { type: Type.STRING },
             usageComparison: { type: Type.STRING },
@@ -1222,9 +1412,13 @@ export async function generateTrainerTopic(
   };
 
   const prompt = `Create a curated Vocabulary Trainer lesson module for category "${category}" at "${level}" level${customFocus ? ` focusing on ${wrapUntrustedStudentText(customFocus)}` : ''}.
-Provide 4 rich, accurate items with English meanings, natural Tamil meanings, phonetic pronunciation, usage comparisons, 2-3 verified example sentences each, and a quick practice prompt + answer.`;
+Provide 4 rich, accurate items with English meanings, natural Tamil meanings, phonetic pronunciation, difficulty level, usage comparisons, 2-3 verified example sentences each, and a quick practice prompt + answer.`;
 
-  return generateStructuredJson<TrainerCollectionResult>(SYSTEM_EDU_RULES, prompt, schema);
+  try {
+    return await generateStructuredJson<TrainerCollectionResult>(SYSTEM_EDU_RULES, prompt, schema);
+  } catch {
+    return buildDeterministicTrainerTopic(category, level, customFocus);
+  }
 }
 
 export async function investigateWordWithAnniyan(
@@ -1389,6 +1583,10 @@ export async function buildWordConnectionGraph(
   const cached = getCachedAi<WordConnectionGraph>(cacheKey);
   if (cached) return cached;
 
+  if (!isAiQuotaAvailable()) {
+    return buildDeterministicConnectionGraph(centerWord, datamuseHints);
+  }
+
   const schema = {
     type: Type.OBJECT,
     properties: {
@@ -1403,7 +1601,10 @@ export async function buildWordConnectionGraph(
           properties: {
             id: { type: Type.STRING },
             word: { type: Type.STRING },
-            relation: { type: Type.STRING, enum: ['synonym', 'antonym', 'family', 'concept', 'root'] },
+            relation: {
+              type: Type.STRING,
+              enum: ['synonym', 'antonym', 'family', 'concept', 'root', 'derived', 'prefix', 'suffix', 'related'],
+            },
             tamil: { type: Type.STRING },
             note: { type: Type.STRING },
           },
@@ -1414,19 +1615,27 @@ export async function buildWordConnectionGraph(
     required: ['centerWord', 'centerTamil', 'centerMeaning', 'rootInfo', 'nodes'],
   };
 
-  const prompt = `Create a clean Word Connection Explorer graph centered on ${wrapUntrustedStudentText(centerWord)}.
+  const prompt = `Create a rich Word Connection Explorer graph centered on ${wrapUntrustedStudentText(centerWord)}.
 Consider real linguistic candidates: synonyms(${datamuseHints.synonyms.slice(0, 6).join(', ')}), antonyms(${datamuseHints.antonyms.slice(0, 4).join(', ')}), related(${datamuseHints.related.slice(0, 6).join(', ')}).
-Return 10 to 12 accurate, non-redundant nodes grouped across synonym, antonym, family, concept, and root relationships, each with natural Tamil gloss and a concise nuance note. Never invent non-existent roots or fake antonyms.`;
+Return 10 to 14 accurate, non-redundant nodes grouped across synonym, antonym, family, derived, prefix, suffix, root, concept, and related relationships, each with natural Tamil gloss and a concise nuance note. Never invent non-existent roots or fake antonyms.`;
 
-  const res = await generateStructuredJson<WordConnectionGraph>(SYSTEM_EDU_RULES, prompt, schema);
-  setCachedAi(cacheKey, res);
-  return res;
+  try {
+    const res = await generateStructuredJson<WordConnectionGraph>(SYSTEM_EDU_RULES, prompt, schema);
+    setCachedAi(cacheKey, res);
+    return res;
+  } catch {
+    return buildDeterministicConnectionGraph(centerWord, datamuseHints);
+  }
 }
 
 export async function compareWords(
   words: string[],
   level: StudentLevel
 ): Promise<WordComparisonResult> {
+  if (!isAiQuotaAvailable()) {
+    return buildDeterministicWordComparison(words);
+  }
+
   const schema = {
     type: Type.OBJECT,
     properties: {
@@ -1460,7 +1669,11 @@ export async function compareWords(
   const prompt = `Compare these English words for a "${level}" bilingual English-Tamil learner: ${words.map((w) => wrapUntrustedStudentText(w)).join(' vs ')}.
 Explain accurately whether they are exact synonyms or merely related, compare intensity/strength of meaning, formality, when to use each, natural Tamil explanation, and one clear example sentence per word.`;
 
-  return generateStructuredJson<WordComparisonResult>(SYSTEM_EDU_RULES, prompt, schema);
+  try {
+    return await generateStructuredJson<WordComparisonResult>(SYSTEM_EDU_RULES, prompt, schema);
+  } catch {
+    return buildDeterministicWordComparison(words);
+  }
 }
 
 export async function enhanceWordInsight(
@@ -1468,6 +1681,10 @@ export async function enhanceWordInsight(
   input: string,
   level: StudentLevel
 ): Promise<WordEnhanceResult> {
+  if (!isAiQuotaAvailable()) {
+    return buildDeterministicEnhanceInsight(mode, input);
+  }
+
   const schema = {
     type: Type.OBJECT,
     properties: {
@@ -1541,7 +1758,11 @@ Input: ${wrapUntrustedStudentText(input)}
 Task: ${modeDirections[mode]}
 Provide natural, accurate Tamil summary and authentic examples.`;
 
-  return generateStructuredJson<WordEnhanceResult>(SYSTEM_EDU_RULES, prompt, schema);
+  try {
+    return await generateStructuredJson<WordEnhanceResult>(SYSTEM_EDU_RULES, prompt, schema);
+  } catch {
+    return buildDeterministicEnhanceInsight(mode, input);
+  }
 }
 
 function buildDeterministicAssistantExplanation(options: {

@@ -25,6 +25,7 @@ import {
   MissingApiKeyError,
   PaidModelRequiredError,
   QuotaExhaustedError,
+  synthesizePronunciationTts,
 } from './server/geminiService.ts';
 import {
   applyCandidateFiltersAndSort,
@@ -56,6 +57,8 @@ import {
 import { analyzeWordPronunciationAsync } from './server/agents/pronunciationAgent.ts';
 import { weaveVocabularyStory } from './server/agents/storyAgent.ts';
 import { askLearningAssistant } from './server/agents/assistantAgent.ts';
+import { getDictionaryDb } from './server/dictionaryDb.ts';
+import { getOxfordProviderStatus } from './server/oxfordService.ts';
 import { hasPatternSyntax, parseDiscoveryPattern } from './server/patternParser.ts';
 import {
   hasTamilCharacters,
@@ -82,6 +85,7 @@ import type {
   WordAssistantStyle,
   WordEnhanceMode,
   WordExplorationResult,
+  WritingTone,
 } from './src/shared/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -183,6 +187,12 @@ export function createApp(): express.Express {
       process.env.NANO_BANANA_MODEL ||
       'gemini-3.1-flash-lite-image'
     ).trim();
+    let dictionaryDbStats: ReturnType<ReturnType<typeof getDictionaryDb>['getStats']> | null = null;
+    try {
+      dictionaryDbStats = getDictionaryDb().getStats();
+    } catch {
+      dictionaryDbStats = null;
+    }
     res.json({
       ok: true,
       service: 'SIMPS AI',
@@ -191,6 +201,8 @@ export function createApp(): express.Express {
       imageModelConfigured: configuredImageModel,
       datamuseKeyConfigured: Boolean(process.env.DATAMUSE_API_KEY?.trim()),
       imageProviders: getImageProvidersStatus(),
+      oxford: getOxfordProviderStatus(),
+      dictionaryDb: dictionaryDbStats,
     });
   });
 
@@ -242,8 +254,9 @@ export function createApp(): express.Express {
       return;
     }
     const level = normalizeLevel(req.body?.level);
+    const context = sanitizeInputText(req.body?.context, 80) || undefined;
     try {
-      const result = await runSmartExploreSearch(query, level);
+      const result = await runSmartExploreSearch(query, level, context);
       res.json(result);
     } catch (error) {
       handleApiError(res, error, 'explorer/smart-search');
@@ -683,8 +696,19 @@ export function createApp(): express.Express {
       'mistakes',
       'vocabulary',
       'next_sentence',
+      'paragraph_correct',
+      'essay_improve',
+      'email_write',
+      'formal_letter',
+      'informal_message',
+      'summarize',
+      'simplify',
+      'tone_adjust',
+      'grammar_check',
     ];
     const mode = validModes.includes(req.body?.mode) ? req.body.mode : 'ideas';
+    const validTones: WritingTone[] = ['Neutral', 'Formal', 'Academic', 'Conversational', 'Polite', 'Concise'];
+    const tone: WritingTone = validTones.includes(req.body?.tone) ? req.body.tone : 'Neutral';
     const genre = sanitizeInputText(req.body?.genre, 60) || 'Story writing';
     const topic = sanitizeInputText(req.body?.topic, 200);
     const studentDraft = sanitizeInputText(req.body?.studentDraft, 4000);
@@ -696,7 +720,7 @@ export function createApp(): express.Express {
     }
 
     try {
-      const result = await assistWriting({ mode, genre, topic, studentDraft, level });
+      const result = await assistWriting({ mode, genre, topic, studentDraft, level, tone });
       res.json(result);
     } catch (error) {
       handleApiError(res, error, 'writing/assist');
@@ -707,12 +731,22 @@ export function createApp(): express.Express {
   app.post('/api/vocab/trainer', async (req, res) => {
     const validCategories: TrainerCategory[] = [
       'word_of_day',
+      'beginner',
+      'intermediate',
+      'advanced',
       'academic',
+      'professional',
+      'scientific',
+      'literary',
+      'everyday',
       'daily_use',
       'formal_informal',
       'confused_words',
       'idioms',
       'phrasal_verbs',
+      'slang',
+      'descriptive_adjectives',
+      'powerful_verbs',
       'collocations',
       'affixes_roots',
     ];
@@ -1051,6 +1085,26 @@ export function createApp(): express.Express {
       res.json(dossier);
     } catch (error) {
       handleApiError(res, error, 'pronunciation/analyze');
+    }
+  });
+
+  app.post('/api/pronunciation/tts', async (req, res) => {
+    const text = sanitizeInputText(req.body?.text, 120);
+    if (!text) {
+      res.status(400).json({ error: 'Please provide text to pronounce.' });
+      return;
+    }
+    const accentRaw = req.body?.accent;
+    const accent: 'en-US' | 'en-GB' | 'en-IN' =
+      accentRaw === 'en-GB' || accentRaw === 'en-IN' ? accentRaw : 'en-US';
+    try {
+      const audio = await synthesizePronunciationTts(text, accent);
+      res.json(audio);
+    } catch {
+      res.status(503).json({
+        fallback: true,
+        error: 'Cloud voice is unavailable right now; using device speech voice.',
+      });
     }
   });
 

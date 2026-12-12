@@ -44,9 +44,9 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onClearAllData }) => {
                 Local Preferences, Learning Profile &amp; Spaced Review
               </h2>
               <p className="mt-1 text-[var(--text-muted)]">
-                Your theme setting, learning level, adaptive preferences, spaced review dates, and Reverse
-                Dictionary notes stay strictly inside your own browser. You can turn off study tracking
-                in the Learning Assistant or clear all saved records here immediately.
+                Your theme setting, learning level, spaced review dates, collections, and Reverse
+                Dictionary notes stay strictly inside your own browser. You can clear all saved
+                records here immediately at any time.
               </p>
             </div>
 

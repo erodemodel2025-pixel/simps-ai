@@ -39,6 +39,7 @@ import type {
   WordEnhanceMode,
   WordEnhanceResult,
   WordExplorationResult,
+  WritingTone,
 } from '../shared/types';
 
 export class ApiRequestError extends Error {
@@ -179,11 +180,12 @@ export async function fetchSuggestionsApi(query: string): Promise<string[]> {
 export function smartExploreSearchApi(
   query: string,
   level: StudentLevel,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  context?: string
 ) {
   return postJson<SmartSearchResult>(
     '/api/explorer/smart-search',
-    { query, level },
+    { query, level, context },
     { timeoutMs: 12000, signal }
   );
 }
@@ -370,6 +372,7 @@ export function assistWritingApi(options: {
   topic: string;
   studentDraft: string;
   level: StudentLevel;
+  tone?: WritingTone;
 }) {
   return postJson<CreativeWritingResult>('/api/writing/assist', options);
 }
@@ -408,5 +411,13 @@ export function askAssistantApi(options: {
   recentQuestions?: string[];
 }) {
   return postJson<LearningAssistantResponse>('/api/assistant/ask', options);
+}
+
+export function fetchPronunciationTtsApi(text: string, accent: 'en-US' | 'en-GB' | 'en-IN' = 'en-US') {
+  return postJson<{ audioBase64: string; mimeType: string; accent: string }>(
+    '/api/pronunciation/tts',
+    { text, accent },
+    { timeoutMs: 9000 }
+  );
 }
 

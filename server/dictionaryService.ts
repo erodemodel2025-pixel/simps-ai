@@ -1,6 +1,7 @@
 import type {
   AutocompleteSuggestionItem,
   CandidateRelation,
+  DictionarySourceTier,
   DiscoveryFilters,
   DiscoverySearchResult,
   DiscoveryWordCandidate,
@@ -15,7 +16,11 @@ import type {
   WordFrequencyInfo,
 } from '../src/shared/types.ts';
 import { CURATED_BILINGUAL_LEXICON, TAMIL_LEXICON_MAP } from './data/tamilLexicon.ts';
+import { extractContextualDisambiguation } from './contextEngine.ts';
+import { getDictionaryDb, groupPosDefinitionsFromDb } from './dictionaryDb.ts';
+import { fetchOxfordWordEntry, isOxfordConfigured } from './oxfordService.ts';
 import { matchesParsedPattern } from './patternParser.ts';
+import { hasTamilCharacters } from './validation.ts';
 
 interface DatamuseWordRaw {
   word: string;
@@ -57,6 +62,23 @@ export interface FullExternalDictionaryData {
   phonetic: string;
   ipa: string;
   audioUrl?: string;
+  audioUrls?: {
+    us?: string;
+    uk?: string;
+    in?: string;
+  };
+  ipaVariants?: {
+    us?: string;
+    uk?: string;
+    in?: string;
+  };
+  inflections?: string[];
+  usageLabels?: string[];
+  regionalVariations?: { region: string; note: string; term?: string }[];
+  sourceTier?: DictionarySourceTier;
+  providerId?: string;
+  attributionText?: string;
+  licenseNote?: string;
   syllables: number;
   allPartsOfSpeech: PosDefinitionGroup[];
   primaryPos: string;
@@ -773,9 +795,12 @@ export async function fetchAutocompleteSuggestionsDetailed(
   const clean = query.trim();
   if (clean.length < 2) return [];
   const lower = clean.toLowerCase();
-  const cacheKey = `sug_rich:${lower}`;
+  const cacheKey = `sug_rich_v2:${lower}`;
   const cached = getCached<AutocompleteSuggestionItem[]>(cacheKey);
   if (cached) return cached;
+
+  const isIpaLike = /^\/.*\/?$/.test(clean) || /[əɪʊʌɔæɛɑθðʃʒŋˈˌ]/.test(clean);
+  const ipaToken = lower.replace(/^\/+|\/+$/g, '');
 
   const localLookup = new Map<string, AutocompleteSuggestionItem>();
   for (const item of CURATED_BILINGUAL_LEXICON) {
@@ -784,6 +809,7 @@ export async function fetchAutocompleteSuggestionsDetailed(
       partOfSpeech: item.pos,
       shortMeaning: trimShortMeaning(item.def),
       tamilMeaning: item.tamil,
+      ipa: item.ipa,
     });
   }
   for (const item of FALLBACK_LEXICON) {
@@ -793,13 +819,95 @@ export async function fetchAutocompleteSuggestionsDetailed(
         partOfSpeech: item.pos,
         shortMeaning: trimShortMeaning(item.def),
         tamilMeaning: item.tamil,
+        ipa: item.ipa,
       });
     }
   }
 
-  const localMatches = Array.from(localLookup.values())
-    .filter((item) => item.word.toLowerCase().startsWith(lower))
-    .slice(0, 6);
+  const exactSpellingMatches: AutocompleteSuggestionItem[] = [];
+  const semanticLocalMatches: AutocompleteSuggestionItem[] = [];
+
+  for (const entry of CURATED_BILINGUAL_LEXICON) {
+    const wLow = entry.word.toLowerCase();
+    const baseItem: AutocompleteSuggestionItem = {
+      word: entry.word,
+      partOfSpeech: entry.pos,
+      shortMeaning: trimShortMeaning(entry.def),
+      tamilMeaning: entry.tamil,
+      ipa: entry.ipa,
+    };
+
+    if (!isIpaLike && wLow.startsWith(lower)) {
+      exactSpellingMatches.push({ ...baseItem, matchType: 'spelling' });
+      continue;
+    }
+
+    if (
+      ipaToken.length >= 2 &&
+      ((entry.ipa || '').toLowerCase().includes(ipaToken) ||
+        (entry.phonetic || '').toLowerCase().includes(ipaToken))
+    ) {
+      semanticLocalMatches.push({
+        ...baseItem,
+        matchType: 'ipa',
+        shortMeaning: `${entry.ipa || entry.phonetic} — ${trimShortMeaning(entry.def)}`,
+      });
+      continue;
+    }
+
+    if (!isIpaLike && wLow.includes(lower)) {
+      semanticLocalMatches.push({ ...baseItem, matchType: 'spelling' });
+    } else if (entry.syns.some((s) => s.toLowerCase().includes(lower))) {
+      semanticLocalMatches.push({
+        ...baseItem,
+        matchType: 'synonym',
+        shortMeaning: `Synonym match · ${trimShortMeaning(entry.def)}`,
+      });
+    } else if (
+      entry.def.toLowerCase().includes(lower) ||
+      entry.tamil.toLowerCase().includes(lower)
+    ) {
+      semanticLocalMatches.push({
+        ...baseItem,
+        matchType: hasTamilCharacters(clean) ? 'tamil' : 'meaning',
+      });
+    } else if (
+      clean.length >= 4 &&
+      entry.examples.some((ex) => ex.sentence.toLowerCase().includes(lower))
+    ) {
+      semanticLocalMatches.push({
+        ...baseItem,
+        matchType: 'example',
+        shortMeaning: `In example · ${trimShortMeaning(entry.def)}`,
+      });
+    }
+  }
+
+  for (const fb of FALLBACK_LEXICON) {
+    if (localLookup.has(fb.word.toLowerCase())) {
+      const wLow = fb.word.toLowerCase();
+      const base: AutocompleteSuggestionItem = {
+        word: fb.word,
+        partOfSpeech: fb.pos,
+        shortMeaning: trimShortMeaning(fb.def),
+        tamilMeaning: fb.tamil,
+        ipa: fb.ipa,
+      };
+      if (!isIpaLike && wLow.startsWith(lower)) {
+        if (!exactSpellingMatches.some((x) => x.word.toLowerCase() === wLow)) {
+          exactSpellingMatches.push({ ...base, matchType: 'spelling' });
+        }
+      } else if (ipaToken.length >= 2 && (fb.ipa || '').toLowerCase().includes(ipaToken)) {
+        if (!semanticLocalMatches.some((x) => x.word.toLowerCase() === wLow)) {
+          semanticLocalMatches.push({ ...base, matchType: 'ipa' });
+        }
+      } else if (fb.def.toLowerCase().includes(lower) || (fb.tamil || '').toLowerCase().includes(lower)) {
+        if (!semanticLocalMatches.some((x) => x.word.toLowerCase() === wLow)) {
+          semanticLocalMatches.push({ ...base, matchType: 'meaning' });
+        }
+      }
+    }
+  }
 
   const merged: AutocompleteSuggestionItem[] = [];
   const seen = new Set<string>();
@@ -810,65 +918,140 @@ export async function fetchAutocompleteSuggestionsDetailed(
     merged.push(item);
   };
 
-  // Exact prefix match from verified local lexicon goes first when present
-  for (const item of localMatches) {
+  // Sentence/context-aware suggestion when user types a phrase or sentence
+  const ctxMatch = extractContextualDisambiguation(clean);
+  if (ctxMatch) {
+    const ctxLocal = localLookup.get(ctxMatch.word.toLowerCase());
+    pushUnique({
+      word: ctxMatch.word,
+      partOfSpeech: ctxMatch.expectedPos || ctxLocal?.partOfSpeech,
+      shortMeaning: `${ctxMatch.domainLabel} · ${ctxMatch.matchReason}`,
+      tamilMeaning: ctxLocal?.tamilMeaning,
+      ipa: ctxLocal?.ipa,
+      matchType: 'meaning',
+    });
+  }
+
+  for (const item of exactSpellingMatches) {
     if (item.word.toLowerCase() === lower) pushUnique(item);
+  }
+  for (const item of exactSpellingMatches.slice(0, 4)) {
+    pushUnique(item);
+  }
+
+  const isMultiWordClue = /\s+/.test(clean) && clean.length >= 5;
+  if (!isIpaLike) {
+    try {
+      const dmKey = process.env.DATAMUSE_API_KEY?.trim();
+      const sugParams = new URLSearchParams({ s: clean, max: '8' });
+      const spParams = isMultiWordClue
+        ? new URLSearchParams({ ml: clean, md: 'dp', max: '6' })
+        : new URLSearchParams({ sp: `${clean}*`, md: 'dp', max: '8' });
+      if (dmKey) {
+        sugParams.set('k', dmKey);
+        spParams.set('k', dmKey);
+      }
+
+      const [sugRes, spRes] = await Promise.all([
+        isMultiWordClue
+          ? Promise.resolve(null)
+          : fetch(`https://api.datamuse.com/sug?${sugParams.toString()}`, {
+              headers: buildDatamuseHeaders(),
+              signal: AbortSignal.timeout(1200),
+            }).catch(() => null),
+        fetch(`https://api.datamuse.com/words?${spParams.toString()}`, {
+          headers: buildDatamuseHeaders(),
+          signal: AbortSignal.timeout(1200),
+        }).catch(() => null),
+      ]);
+
+      const defIndex = new Map<string, { partOfSpeech?: string; shortMeaning?: string }>();
+      if (spRes && spRes.ok) {
+        const spItems = (await spRes.json()) as DatamuseWordRaw[];
+        for (const raw of spItems) {
+          const key = raw.word.toLowerCase();
+          const defText = cleanDatamuseDef(raw.defs);
+          defIndex.set(key, {
+            partOfSpeech: mapDatamusePosTag(raw.tags),
+            shortMeaning: trimShortMeaning(defText),
+          });
+          if (isMultiWordClue && raw.word) {
+            const local = localLookup.get(key);
+            pushUnique({
+              word: local?.word || raw.word,
+              partOfSpeech: local?.partOfSpeech || mapDatamusePosTag(raw.tags),
+              shortMeaning: local?.shortMeaning || trimShortMeaning(defText),
+              tamilMeaning: local?.tamilMeaning,
+              matchType: 'meaning',
+            });
+          }
+        }
+      }
+
+      if (sugRes && sugRes.ok) {
+        const sugItems = (await sugRes.json()) as { word: string }[];
+        for (const s of sugItems) {
+          const w = s.word?.trim();
+          if (!w) continue;
+          const local = localLookup.get(w.toLowerCase());
+          const dmMeta = defIndex.get(w.toLowerCase());
+          pushUnique({
+            word: local?.word || w,
+            partOfSpeech: local?.partOfSpeech || dmMeta?.partOfSpeech,
+            shortMeaning: local?.shortMeaning || dmMeta?.shortMeaning,
+            tamilMeaning: local?.tamilMeaning,
+            matchType: 'spelling',
+          });
+        }
+      }
+    } catch {
+      // Graceful fallback to local matches
+    }
+  }
+
+  for (const item of semanticLocalMatches) {
+    pushUnique(item);
   }
 
   try {
-    const dmKey = process.env.DATAMUSE_API_KEY?.trim();
-    const sugParams = new URLSearchParams({ s: clean, max: '8' });
-    const spParams = new URLSearchParams({ sp: `${clean}*`, md: 'dp', max: '8' });
-    if (dmKey) {
-      sugParams.set('k', dmKey);
-      spParams.set('k', dmKey);
-    }
-
-    const [sugRes, spRes] = await Promise.all([
-      fetch(`https://api.datamuse.com/sug?${sugParams.toString()}`, {
-        headers: buildDatamuseHeaders(),
-        signal: AbortSignal.timeout(1400),
-      }).catch(() => null),
-      fetch(`https://api.datamuse.com/words?${spParams.toString()}`, {
-        headers: buildDatamuseHeaders(),
-        signal: AbortSignal.timeout(1400),
-      }).catch(() => null),
-    ]);
-
-    const defIndex = new Map<string, { partOfSpeech?: string; shortMeaning?: string }>();
-    if (spRes && spRes.ok) {
-      const spItems = (await spRes.json()) as DatamuseWordRaw[];
-      for (const raw of spItems) {
-        const key = raw.word.toLowerCase();
-        const defText = cleanDatamuseDef(raw.defs);
-        defIndex.set(key, {
-          partOfSpeech: mapDatamusePosTag(raw.tags),
-          shortMeaning: trimShortMeaning(defText),
-        });
-      }
-    }
-
-    if (sugRes && sugRes.ok) {
-      const sugItems = (await sugRes.json()) as { word: string }[];
-      for (const s of sugItems) {
-        const w = s.word?.trim();
-        if (!w) continue;
-        const local = localLookup.get(w.toLowerCase());
-        const dmMeta = defIndex.get(w.toLowerCase());
-        pushUnique({
-          word: local?.word || w,
-          partOfSpeech: local?.partOfSpeech || dmMeta?.partOfSpeech,
-          shortMeaning: local?.shortMeaning || dmMeta?.shortMeaning,
-          tamilMeaning: local?.tamilMeaning,
-        });
-      }
+    const dbHits = getDictionaryDb().searchSuggestions(clean, 6);
+    for (const hit of dbHits) {
+      pushUnique(hit);
     }
   } catch {
-    // Graceful fallback to local prefix matches
+    // SQLite suggestion boost is optional
   }
 
-  for (const item of localMatches) {
-    pushUnique(item);
+  // Typo-correction fallback when single-word prefix hits are scarce
+  if (merged.length < 3 && !isMultiWordClue && !isIpaLike && /^[a-z'-]{4,}$/i.test(clean)) {
+    const fuzzyScored: { dist: number; item: AutocompleteSuggestionItem }[] = [];
+    for (const [k, v] of localLookup.entries()) {
+      if (Math.abs(k.length - lower.length) > 2) continue;
+      let prev = Array.from({ length: k.length + 1 }, (_, j) => j);
+      for (let i = 1; i <= lower.length; i++) {
+        const curr = [i];
+        for (let j = 1; j <= k.length; j++) {
+          const cost = lower[i - 1] === k[j - 1] ? 0 : 1;
+          curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+        }
+        prev = curr;
+      }
+      const dist = prev[k.length];
+      if (dist > 0 && dist <= 2) {
+        fuzzyScored.push({
+          dist,
+          item: {
+            ...v,
+            matchType: 'spelling',
+            shortMeaning: `Did you mean "${v.word}"? · ${v.shortMeaning || ''}`,
+          },
+        });
+      }
+    }
+    fuzzyScored.sort((a, b) => a.dist - b.dist);
+    for (const hit of fuzzyScored.slice(0, 3)) {
+      pushUnique(hit.item);
+    }
   }
 
   const out = merged.slice(0, 8);
@@ -1020,10 +1203,103 @@ export async function fetchFastDictionaryCore(
   const fastCached = getCached<FullExternalDictionaryData>(`fastdict:${clean}`);
   if (fastCached) return { data: fastCached, timedOut: false };
 
+  const oxfordData = isOxfordConfigured() ? await fetchOxfordWordEntry(clean).catch(() => null) : null;
+  if (oxfordData) {
+    const curatedOxfordMerge = TAMIL_LEXICON_MAP.get(clean);
+    const out: FullExternalDictionaryData = {
+      word: oxfordData.word,
+      phonetic: oxfordData.ipa,
+      ipa: oxfordData.ipa,
+      audioUrl: oxfordData.audioUrls.us || oxfordData.audioUrls.uk,
+      audioUrls: oxfordData.audioUrls,
+      ipaVariants: oxfordData.ipaVariants,
+      inflections: oxfordData.inflections,
+      usageLabels: oxfordData.usageLabels,
+      regionalVariations: oxfordData.regionalVariations,
+      sourceTier: 'oxford_verified',
+      providerId: oxfordData.providerId,
+      attributionText: oxfordData.attributionText,
+      licenseNote: oxfordData.licenseNote,
+      syllables: Math.max(1, (clean.match(/[aeiouy]+/gi) || []).length),
+      allPartsOfSpeech: oxfordData.allPartsOfSpeech,
+      primaryPos: oxfordData.primaryPos,
+      shortDefinition: oxfordData.shortDefinition,
+      example: oxfordData.example,
+      synonyms: Array.from(new Set([...oxfordData.synonyms, ...(curatedOxfordMerge?.syns || [])])).slice(0, 14),
+      antonyms: Array.from(new Set([...oxfordData.antonyms, ...(curatedOxfordMerge?.ants || [])])).slice(0, 10),
+      relatedWords: oxfordData.inflections.slice(0, 8),
+      rhymes: [],
+      homophones: [],
+      etymology: oxfordData.etymology || curatedOxfordMerge?.etymology || '',
+      frequency: classifyFrequencyBand(curatedOxfordMerge ? 14 : 16),
+      sources: ['Oxford Dictionaries API'],
+    };
+    setCached(`fastdict:${clean}`, out);
+    return { data: out, timedOut: false };
+  }
+
   const localCore = buildLocalDictionaryCore(clean);
   if (localCore) {
-    setCached(`fastdict:${clean}`, localCore);
-    return { data: localCore, timedOut: false };
+    const dbHit = (() => {
+      try {
+        return getDictionaryDb().getHeadword(clean);
+      } catch {
+        return null;
+      }
+    })();
+    const enrichedLocal: FullExternalDictionaryData = {
+      ...localCore,
+      audioUrls: dbHit?.audioUrls || localCore.audioUrls,
+      ipaVariants: dbHit?.ipaVariants || localCore.ipaVariants,
+      sourceTier: dbHit?.sourceTier || 'verified_dictionary',
+      providerId: 'simps_curated_lexicon',
+      attributionText: 'Verified SIMPS AI Bilingual Lexicon & Curated Dictionary Reference',
+    };
+    setCached(`fastdict:${clean}`, enrichedLocal);
+    return { data: enrichedLocal, timedOut: false };
+  }
+
+  // Check SQLite persistent dictionary database before external HTTP lookup
+  try {
+    const dbRecord = getDictionaryDb().getHeadword(clean);
+    if (dbRecord && dbRecord.senses.length > 0) {
+      const grouped = groupPosDefinitionsFromDb(dbRecord);
+      const synonyms = dbRecord.relations.filter((r) => r.relationType === 'synonym').map((r) => r.relatedWord);
+      const antonyms = dbRecord.relations.filter((r) => r.relationType === 'antonym').map((r) => r.relatedWord);
+      const relatedWords = dbRecord.relations.filter((r) => r.relationType === 'related').map((r) => r.relatedWord);
+      const inflections = dbRecord.relations.filter((r) => r.relationType === 'inflection').map((r) => r.relatedWord);
+      const outDb: FullExternalDictionaryData = {
+        word: dbRecord.word,
+        phonetic: dbRecord.phonetic || dbRecord.ipa,
+        ipa: dbRecord.ipa || dbRecord.phonetic,
+        audioUrl: dbRecord.audioUrls.us || dbRecord.audioUrls.uk || dbRecord.audioUrls.in,
+        audioUrls: dbRecord.audioUrls,
+        ipaVariants: dbRecord.ipaVariants,
+        inflections,
+        usageLabels: dbRecord.senses[0]?.usageLabels,
+        sourceTier: dbRecord.sourceTier,
+        providerId: 'simps_sqlite_dictionary',
+        attributionText: dbRecord.providerName,
+        licenseNote: dbRecord.licenseNote || undefined,
+        syllables: Math.max(1, (clean.match(/[aeiouy]+/gi) || []).length),
+        allPartsOfSpeech: grouped,
+        primaryPos: dbRecord.senses[0].partOfSpeech,
+        shortDefinition: dbRecord.senses[0].definition,
+        example: dbRecord.examples[0]?.sentence || '',
+        synonyms,
+        antonyms,
+        relatedWords,
+        rhymes: [],
+        homophones: [],
+        etymology: dbRecord.etymology,
+        frequency: classifyFrequencyBand(16),
+        sources: [dbRecord.providerName],
+      };
+      setCached(`fastdict:${clean}`, outDb);
+      return { data: outDb, timedOut: false };
+    }
+  } catch {
+    // Fall through cleanly to external lookup
   }
 
   let sawTimeout = false;
@@ -1067,6 +1343,7 @@ export async function fetchFastDictionaryCore(
   let phonetic = '';
   let ipa = '';
   let audioUrl: string | undefined;
+  const audioUrls: { us?: string; uk?: string; in?: string } = {};
 
   for (const entry of fdEntries) {
     if (!origin && entry.origin) origin = entry.origin;
@@ -1074,7 +1351,13 @@ export async function fetchFastDictionaryCore(
     for (const p of entry.phonetics || []) {
       if (!ipa && p.text) ipa = p.text;
       if (!phonetic && p.text) phonetic = p.text;
-      if (!audioUrl && p.audio && p.audio.startsWith('http')) audioUrl = p.audio;
+      if (p.audio && p.audio.startsWith('http')) {
+        if (!audioUrl) audioUrl = p.audio;
+        if (/-us\.mp3/i.test(p.audio)) audioUrls.us = p.audio;
+        else if (/-uk\.mp3/i.test(p.audio)) audioUrls.uk = p.audio;
+        else if (/-in\.mp3/i.test(p.audio)) audioUrls.in = p.audio;
+        else if (!audioUrls.us) audioUrls.us = p.audio;
+      }
     }
     for (const m of entry.meanings || []) {
       const pos = m.partOfSpeech || 'word';
@@ -1121,7 +1404,11 @@ export async function fetchFastDictionaryCore(
     word: fdEntries[0]?.word || word.trim(),
     phonetic: phonetic || ipa,
     ipa: ipa || phonetic,
-    audioUrl,
+    audioUrl: audioUrls.us || audioUrls.uk || audioUrl,
+    audioUrls: Object.keys(audioUrls).length > 0 ? audioUrls : undefined,
+    sourceTier: sources.length > 0 ? 'verified_dictionary' : 'simps_ai',
+    providerId: fdEntries.length > 0 ? 'free_dictionary_api' : 'datamuse_corpus',
+    attributionText: sources.length > 0 ? `Verified External Dictionary (${sources.join(' & ')})` : 'SIMPS AI Core Corpus',
     syllables,
     allPartsOfSpeech: orderedGroups,
     primaryPos: primaryPos || extractPosFromTags(exactMatchDm?.tags)[0] || 'word',

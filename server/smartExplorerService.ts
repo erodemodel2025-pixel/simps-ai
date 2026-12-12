@@ -44,7 +44,12 @@ import {
 } from './dictionaryService.ts';
 import { classifySmartQueryWithAi, compareWords, isAiQuotaAvailable } from './geminiService.ts';
 import { buildConceptualVisualItems } from './imageService.ts';
-import { recordEnrichmentTiming, recordSearchTiming } from './metrics/performanceMetrics.ts';
+import {
+  extractContextualDisambiguation,
+  prioritizeContextualSenses,
+  reorderPosGroupsByContext,
+} from './contextEngine.ts';
+import { persistExplorationToDictionaryDb } from './dictionaryDb.ts';
 import { hasTamilCharacters } from './validation.ts';
 
 function levenshtein(a: string, b: string): number {
@@ -76,6 +81,121 @@ function extractDirectWordIntent(rawQuery: string): string | null {
   return null;
 }
 
+import { recordEnrichmentTiming, recordSearchTiming } from './metrics/performanceMetrics.ts';
+
+function extractContextClueQuery(rawQuery: string): {
+  word: string;
+  contextClue: string;
+  domainLabel: string;
+  expectedPos?: 'noun' | 'verb' | 'adjective' | 'adverb';
+  matchReason?: string;
+} | null {
+  return extractContextualDisambiguation(rawQuery);
+}
+
+function selectContextualSense(
+  multipleMeanings: WordExplorationResult['multipleMeanings'],
+  contextClue?: string,
+  expectedPos?: string
+) {
+  return prioritizeContextualSenses(multipleMeanings, contextClue, expectedPos).matchedSense;
+}
+
+function deriveContextualMeanings(
+  word: string,
+  pos: string,
+  definition: string,
+  tamilMeaning: string,
+  example: string,
+  multipleMeanings: WordExplorationResult['multipleMeanings'],
+  synonyms: string[]
+): WordExplorationResult['contextualMeanings'] {
+  const lowPos = pos.toLowerCase();
+  const baseSample = example || `Use "${word}" clearly in context.`;
+  const list: WordExplorationResult['contextualMeanings'] = [
+    {
+      context: 'Conversational English',
+      explanation: `In everyday speech, "${word}" (${lowPos}) naturally means: ${definition}`,
+      tamilExplanation: `தினசரி உரையாடலில் "${word}" என்பதன் பொருள்: ${tamilMeaning || definition}`,
+      samplePhrase: baseSample,
+    },
+    {
+      context: 'Academic English',
+      explanation: `In essays or analytical writing, "${word}" works cleanly to state ${definition.toLowerCase().replace(/\.$/, '')}.`,
+      tamilExplanation: `கல்வி மற்றும் கட்டுரைகளில் "${word}" தெளிவான கருத்தை முன்வைக்க உதவுகிறது.`,
+      samplePhrase: `Research notes highlight how "${word}" functions precisely in formal analysis.`,
+    },
+    {
+      context: 'Business English',
+      explanation:
+        multipleMeanings.find((m) => /finance|money|company|office|work|formal/i.test(m.englishMeaning))?.englishMeaning ||
+        `Used in professional emails and reports when precision around "${synonyms[0] || word}" matters.`,
+      tamilExplanation: `தொழில்முறை மற்றும் அலுவலகத் தொடர்புகளில் "${word}" தெளிவான பொருளில் பயன்படும்.`,
+      samplePhrase: `The project team applied "${word}" clearly in the weekly summary.`,
+    },
+    {
+      context: 'Scientific English',
+      explanation:
+        multipleMeanings.find((m) => /science|nature|rain|study|measure|observe/i.test(m.englishMeaning))?.englishMeaning ||
+        `In technical or observational descriptions, stick strictly to the exact literal definition: ${definition}`,
+      tamilExplanation: `அறிவியல் விளக்கங்களில் நேரடியான துல்லியப் பொருளுடன் பயன்படுத்த வேண்டும்.`,
+      samplePhrase: `Observations confirm the precise role of "${word}" in this study.`,
+    },
+    {
+      context: 'Literary English',
+      explanation: `In stories and reflective prose, "${word}" adds vivid tone alongside words like ${synonyms.slice(0, 2).join(' and ') || 'expressive imagery'}.`,
+      tamilExplanation: `இலக்கியம் மற்றும் கதைகளில் உணர்வையும் காட்சியழகையும் கூட்டும்.`,
+      samplePhrase: `The narrator chose "${word}" to deepen the scene's atmosphere.`,
+    },
+  ];
+  return list;
+}
+
+function buildConfusedWordsFor(word: string, commonMistakes?: string): { word: string; difference: string; example: string }[] {
+  const low = word.toLowerCase();
+  const map: Record<string, { word: string; difference: string; example: string }[]> = {
+    affect: [{ word: 'effect', difference: '"Affect" is usually the verb (to influence); "effect" is usually the noun (the outcome).', example: 'The new study method had a positive effect.' }],
+    effect: [{ word: 'affect', difference: '"Effect" is usually the noun (result); "affect" is usually the verb (influence).', example: 'Early sleep affects memory positively.' }],
+    bank: [{ word: 'shore / bench', difference: '"Bank" refers to a financial institution OR the sloping edge of a river.', example: 'We sat on the grassy river bank.' }],
+    meticulous: [{ word: 'perfectionist', difference: '"Meticulous" praises careful precision; "perfectionist" can imply excessive anxiety over flaws.', example: 'Her meticulous research impressed the panel.' }],
+    ephemeral: [{ word: 'eternal', difference: '"Ephemeral" means short-lived, the exact opposite of "eternal" (everlasting).', example: 'Cherry blossoms are famous for their ephemeral beauty.' }],
+    compliment: [{ word: 'complement', difference: '"Compliment" (with I) means praise; "complement" (with E) means to complete nicely.', example: 'Clear visuals complement strong definitions.' }],
+    complement: [{ word: 'compliment', difference: '"Complement" (with E) completes or pairs well; "compliment" (with I) offers kind praise.', example: 'Thank you for the warm compliment.' }],
+    loose: [{ word: 'lose', difference: '"Loose" (adjective) means not tight; "lose" (verb) means to misplace or fail to win.', example: 'Try not to lose your library card.' }],
+    lose: [{ word: 'loose', difference: '"Lose" (verb) means misplace; "loose" (adjective) means roomy or untied.', example: 'Wear a loose jacket on warm days.' }],
+  };
+  if (map[low]) return map[low];
+  if (commonMistakes) {
+    return [{ word: `${word} (watch carefully)`, difference: commonMistakes, example: `Verify how "${word}" fits your sentence context.` }];
+  }
+  return [];
+}
+
+function computeCommonSpellingMistakes(word: string): string[] {
+  const low = word.toLowerCase();
+  const known: Record<string, string[]> = {
+    meticulous: ['meticuluos', 'meticulus', 'meticolous'],
+    conscientious: ['concientious', 'consciencious', 'conscientous'],
+    bibliophile: ['bibiliophile', 'bibleophile', 'bibliopile'],
+    ephemeral: ['ephemoral', 'efemeral', 'ephemerel'],
+    serendipity: ['serendipitty', 'sarindipity'],
+    rhythm: ['rythm', 'rythym', 'rhythym'],
+    accommodate: ['acommodate', 'accomodate'],
+    definitely: ['definately', 'definetly'],
+    separate: ['seperate'],
+    necessary: ['neccessary', 'necesary'],
+  };
+  if (known[low]) return known[low];
+  if (low.length < 6) return [];
+  const alerts: string[] = [];
+  if (/([a-z])\1/.test(low)) {
+    alerts.push(low.replace(/([a-z])\1/, '$1'));
+  }
+  if (low.includes('ie')) alerts.push(low.replace('ie', 'ei'));
+  if (low.includes('ph')) alerts.push(low.replace('ph', 'f'));
+  return alerts.slice(0, 3);
+}
+
 /**
  * Fast Stage A Dossier Resolver (<10ms curated/cached, <=2.5s external unknown words).
  * Strictly avoids blocking on stock photo downloads, vision pixel scans, Wiktionary scrapes,
@@ -84,7 +204,13 @@ function extractDirectWordIntent(rawQuery: string): string | null {
 async function resolveStageADossier(
   word: string,
   level: StudentLevel,
-  options: { matchReason?: string; isTamilQuery?: boolean } = {}
+  options: {
+    matchReason?: string;
+    isTamilQuery?: boolean;
+    contextClue?: string;
+    domainLabel?: string;
+    expectedPos?: string;
+  } = {}
 ): Promise<{
   dossier: WordExplorationResult | null;
   dictionaryMs: number;
@@ -113,9 +239,30 @@ async function resolveStageADossier(
 
   const wordCacheHit = getCachedVocabularyEntry(normalizeWordCacheKey(clean));
   if (wordCacheHit?.dossier) {
-    const d = options.matchReason
+    let d = options.matchReason
       ? { ...wordCacheHit.dossier, matchReason: options.matchReason }
-      : wordCacheHit.dossier;
+      : { ...wordCacheHit.dossier };
+    const { matchedSense: matchedCachedSense, orderedMeanings } = prioritizeContextualSenses(
+      d.multipleMeanings || [],
+      options.contextClue,
+      options.expectedPos
+    );
+    if (matchedCachedSense) {
+      d = {
+        ...d,
+        englishMeaning: matchedCachedSense.englishMeaning,
+        partOfSpeech: matchedCachedSense.partOfSpeech || d.partOfSpeech,
+        tamilMeaning: matchedCachedSense.tamilMeaning || d.tamilMeaning,
+        multipleMeanings: orderedMeanings,
+        detectedContextDomain: options.domainLabel || d.detectedContextDomain,
+        contextualMatchReason:
+          options.matchReason ||
+          `Prioritized the "${matchedCachedSense.senseLabel}" meaning matching your context.`,
+        ambiguousNote:
+          options.matchReason ||
+          `Prioritized the "${matchedCachedSense.senseLabel}" meaning matching your context clue ("${options.contextClue}").`,
+      };
+    }
     const hasRealVisual = d.images.some(
       (img) => img.kind !== 'conceptual' && img.verification?.decision === 'APPROVE'
     );
@@ -235,15 +382,79 @@ async function resolveStageADossier(
     return curated?.multipleMeanings?.length ? true : norm !== primaryDefClean;
   });
 
+  let selectedPrimaryMeaning = full.shortDefinition;
+  let selectedPrimaryPos = full.primaryPos;
+  let selectedPrimaryTamil = verifiedTamil.tamilMeaning;
+  let contextClarification = '';
+
+  const { matchedSense: matchingSense, orderedMeanings } = prioritizeContextualSenses(
+    multipleMeanings,
+    options.contextClue,
+    options.expectedPos
+  );
+  if (matchingSense) {
+    selectedPrimaryMeaning = matchingSense.englishMeaning;
+    selectedPrimaryPos = matchingSense.partOfSpeech || full.primaryPos;
+    selectedPrimaryTamil = matchingSense.tamilMeaning || verifiedTamil.tamilMeaning;
+    contextClarification =
+      options.matchReason ||
+      `Prioritized the "${matchingSense.senseLabel}" meaning matching your context clue ("${options.contextClue}").`;
+  }
+  const orderedPosGroups = reorderPosGroupsByContext(full.allPartsOfSpeech, selectedPrimaryPos);
+
+  const contextualMeanings = deriveContextualMeanings(
+    full.word,
+    selectedPrimaryPos,
+    selectedPrimaryMeaning,
+    selectedPrimaryTamil,
+    examples[0]?.sentence || full.example || '',
+    multipleMeanings,
+    full.synonyms
+  );
+  const wordFamilyList = curated?.wordFamily || [];
+  const derivedWords = Array.from(
+    new Set([
+      ...wordFamilyList.map((f) => f.form),
+      ...full.relatedWords.filter((r) => r.toLowerCase().startsWith(full.word.toLowerCase().slice(0, 4))),
+    ])
+  )
+    .filter((w) => w.toLowerCase() !== cleanLower)
+    .slice(0, 8);
+  const prefixList = curated?.prefixes || [];
+  const suffixList = curated?.suffixes || [];
+
   const partialDossier: WordExplorationResult = {
     word: full.word,
     correctSpelling: full.word,
     phonetic: full.phonetic || curated?.phonetic || fb?.phonetic || pronunciation.simplePhoneticGuide,
     ipa: full.ipa || curated?.ipa || fb?.ipa || pronunciation.ipa,
     audioUrl: full.audioUrl,
-    syllables: `${full.syllables} syllable${full.syllables === 1 ? '' : 's'}`,
-    partOfSpeech: full.primaryPos,
-    partOfSpeechReason: `Used as a ${full.primaryPos} in standard English.`,
+    audioUrls: full.audioUrls,
+    ipaVariants: full.ipaVariants,
+    inflections: full.inflections,
+    usageLabels: full.usageLabels,
+    regionalVariations: full.regionalVariations,
+    sourceTiers: {
+      providerTier: full.sourceTier || 'verified_dictionary',
+      definitionTier: full.sourceTier || 'verified_dictionary',
+      examplesTier: curated ? 'verified_dictionary' : 'simps_ai',
+      tamilTier: curated || verifiedTamil.verified ? 'verified_dictionary' : 'simps_ai',
+      audioTier:
+        full.sourceTier === 'oxford_verified' && (full.audioUrls?.us || full.audioUrls?.uk || full.audioUrl)
+          ? 'oxford_verified'
+          : full.audioUrls?.us || full.audioUrls?.uk || full.audioUrl
+            ? 'verified_dictionary'
+            : 'synthesized',
+      providerId: full.providerId || 'simps_dictionary_engine',
+      attributionText:
+        full.attributionText ||
+        (full.sources.length > 0 ? `Verified Sources: ${full.sources.join(', ')}` : 'SIMPS AI Bilingual Lexicon'),
+      licenseNote: full.licenseNote,
+    },
+    contextualMatchReason: contextClarification || undefined,
+    syllables: pronunciation.syllableDisplay || `${full.syllables} syllable${full.syllables === 1 ? '' : 's'}`,
+    partOfSpeech: selectedPrimaryPos,
+    partOfSpeechReason: `Used as a ${selectedPrimaryPos} in standard English.`,
     sentenceFunctionExample: examples[0]?.sentence || full.example || '',
     cefrLevel:
       full.frequency.band === 'Very Common'
@@ -258,20 +469,21 @@ async function resolveStageADossier(
           ? 'Intermediate'
           : 'Advanced',
     usageContext: full.frequency.note,
-    englishMeaning: full.shortDefinition,
+    englishMeaning: selectedPrimaryMeaning,
     difficultWordsExplained: [],
-    tamilMeaning: verifiedTamil.tamilMeaning,
+    tamilMeaning: selectedPrimaryTamil,
     tamilSimpleExplanation: verifiedTamil.tamilSimpleExplanation,
     tamilSourceAttribution: verifiedTamil.sourceAttribution,
     tamilNeedsReview: verifiedTamil.needsReview,
-    isAmbiguous: multipleMeanings.length > 2,
+    isAmbiguous: orderedMeanings.length > 2,
     ambiguousNote:
-      multipleMeanings.length > 2
-        ? `Has ${multipleMeanings.length} distinct meanings depending on context.`
-        : '',
-    multipleMeanings,
-    allPartsOfSpeech: full.allPartsOfSpeech,
-    contextualMeanings: [],
+      contextClarification ||
+      (orderedMeanings.length > 2
+        ? `Has ${orderedMeanings.length} distinct meanings depending on context.`
+        : ''),
+    multipleMeanings: orderedMeanings,
+    allPartsOfSpeech: orderedPosGroups,
+    contextualMeanings,
     synonyms: full.synonyms.slice(0, 8).map((s) => ({
       word: s,
       englishMeaning: `Related synonym of ${full.word}`,
@@ -290,29 +502,52 @@ async function resolveStageADossier(
       differenceNote: 'Contrasting meaning.',
     })),
     relatedWords: full.relatedWords,
-    wordFamily: curated?.wordFamily || [],
+    wordFamily: wordFamilyList,
     examples,
     etymology: full.etymology || curated?.etymology || fb?.etymology || '',
     wordRoots: curated?.wordRoots,
     prefixesAndSuffixes:
-      curated && (curated.prefixes || curated.suffixes)
-        ? { prefixes: curated.prefixes || [], suffixes: curated.suffixes || [] }
+      prefixList.length || suffixList.length
+        ? { prefixes: prefixList, suffixes: suffixList }
         : undefined,
+    registerInfo: {
+      formal:
+        ['Advanced', 'C1'].some((tag) => full.frequency.band === 'Rare' || tag === full.frequency.band) || curated
+          ? `Well suited for academic, analytical, or formal writing ("${full.word}").`
+          : `Standard formal phrasing; check tone in official writing.`,
+      informal:
+        full.synonyms[0]
+          ? `In casual conversation, speakers often alternate with "${full.synonyms[0]}" or simple everyday phrasing.`
+          : `Comfortable in everyday conversation depending on context.`,
+    },
     collocations: curated?.collocations,
     commonMistakes: curated?.commonMistakes,
+    confusedWords: buildConfusedWordsFor(full.word, curated?.commonMistakes),
+    commonSpellingMistakes: computeCommonSpellingMistakes(full.word),
+    derivedWords,
+    prefixVariations: prefixList.map((p) => `${p}-`),
+    suffixVariations: suffixList.map((s) => `-${s}`),
+    detectedContextDomain: options.domainLabel,
+    dataSourceAttribution: {
+      definition: full.sources.length > 0 ? 'verified' : 'ai',
+      ipa: full.ipa || curated?.ipa ? 'verified' : 'estimated',
+      etymology: full.etymology || curated?.etymology ? 'verified' : 'unavailable',
+      examples: curated ? 'verified' : 'ai',
+    },
     frequencyData: full.frequency,
     verifiedSources: full.sources,
-    isAbstractConcept: ['adjective', 'adverb'].includes(full.primaryPos.toLowerCase()),
+    isAbstractConcept: ['adjective', 'adverb'].includes(selectedPrimaryPos.toLowerCase()),
     imageSearchConcepts: visualPlan.searchQueries,
     visualPlan,
     visualScenes: [],
     images,
     pronunciation,
-    matchReason: options.matchReason,
+    matchReason: options.matchReason || contextClarification || undefined,
   };
 
   partialDossier.moreToKnow = evaluateMoreToKnow(partialDossier);
   const audited = finalizeAndAuditDossier(partialDossier);
+  persistExplorationToDictionaryDb(audited);
 
   return {
     dossier: audited,
@@ -381,15 +616,18 @@ async function buildFastComparison(words: string[]): Promise<WordComparisonResul
 
 export async function runSmartExploreSearch(
   rawQuery: string,
-  level: StudentLevel
+  level: StudentLevel,
+  explicitContext?: string
 ): Promise<SmartSearchResult> {
   const startedAt = Date.now();
   const query = rawQuery.trim();
   const hasTamil = hasTamilCharacters(query);
 
+  const cacheQueryKey = explicitContext ? `${query}::${explicitContext}` : query;
+
   // Layer 2/3 Query Cache Check (<2ms)
   const tCacheStart = Date.now();
-  const queryCacheHit = getCachedVocabularyEntry(normalizeQueryCacheKey(query, level));
+  const queryCacheHit = getCachedVocabularyEntry(normalizeQueryCacheKey(cacheQueryKey, level));
   const cacheMs = Date.now() - tCacheStart;
 
   if (queryCacheHit?.smartResult && queryCacheHit.verificationStatus === 'verified') {
@@ -433,7 +671,8 @@ export async function runSmartExploreSearch(
   }
 
   const tQueryStart = Date.now();
-  const extractedDirect = extractDirectWordIntent(query);
+  const extractedContext = extractContextClueQuery(query);
+  const extractedDirect = extractedContext?.word || extractDirectWordIntent(query);
   const understanding = understandQuery(extractedDirect || query);
   const queryMs = Date.now() - tQueryStart;
 
@@ -707,10 +946,15 @@ export async function runSmartExploreSearch(
     }
   }
 
-  // 4. Single English Word lookup (direct words + "meticulous meaning" extractions)
+  // 4. Single English Word lookup (direct words + "meticulous meaning" + context clue extractions)
   if (understanding.isSingleWord) {
     const targetWord = extractedDirect || query;
-    const exactMatch = await resolveStageADossier(targetWord, level);
+    const exactMatch = await resolveStageADossier(targetWord, level, {
+      contextClue: explicitContext || extractedContext?.contextClue,
+      domainLabel: explicitContext || extractedContext?.domainLabel,
+      expectedPos: extractedContext?.expectedPos,
+      matchReason: extractedContext?.matchReason,
+    });
     const hasExactEntry = Boolean(
       exactMatch.dossier &&
         (exactMatch.dossier.allPartsOfSpeech?.length || 0) > 0 &&
