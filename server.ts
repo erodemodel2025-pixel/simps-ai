@@ -59,6 +59,7 @@ import { weaveVocabularyStory } from './server/agents/storyAgent.ts';
 import { askLearningAssistant } from './server/agents/assistantAgent.ts';
 import { getDictionaryDb } from './server/dictionaryDb.ts';
 import { getOxfordProviderStatus } from './server/oxfordService.ts';
+import { renderVisualPlateSvg } from './server/visualPlateSvg.ts';
 import { hasPatternSyntax, parseDiscoveryPattern } from './server/patternParser.ts';
 import {
   hasTamilCharacters,
@@ -231,6 +232,17 @@ export function createApp(): express.Express {
       cache: getVocabularyCacheStats(),
       googleFlow: getGoogleFlowProviderStatus(),
     });
+  });
+
+  app.get('/api/visuals/plate', (req, res) => {
+    const word = sanitizeWordQuery(req.query?.word) || sanitizeInputText(req.query?.word, 48) || 'word';
+    const motif = sanitizeInputText(req.query?.motif, 32) || 'idea';
+    const accent = sanitizeInputText(req.query?.accent, 16) || '#5B21B6';
+    const caption = sanitizeInputText(req.query?.caption, 120) || '';
+    const svg = renderVisualPlateSvg({ word, motif, accent, caption });
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.send(svg);
   });
 
   app.get('/api/visuals/asset/:word/:file', (req, res) => {
@@ -408,6 +420,11 @@ export function createApp(): express.Express {
         phonetic: full.phonetic || '',
         ipa: full.ipa || full.phonetic || '',
         audioUrl: full.audioUrl,
+        audioUrls: full.audioUrls,
+        ipaVariants: full.ipaVariants,
+        inflections: full.inflections,
+        usageLabels: full.usageLabels,
+        regionalVariations: full.regionalVariations,
         syllables: `${full.syllables} syllable${full.syllables === 1 ? '' : 's'}`,
         partOfSpeech: full.primaryPos,
         partOfSpeechReason: `Listed primarily as a ${full.primaryPos} in retrieved dictionary records.`,

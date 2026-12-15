@@ -133,11 +133,11 @@ export const SimpsLoadingState: React.FC<{
   return (
     <section
       aria-live="polite"
-      className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-6 py-10 flex flex-col items-center text-center gap-4"
+      className="relative overflow-hidden theme-surface-card px-6 py-10 flex flex-col items-center text-center gap-4"
     >
       <div className="relative flex items-center justify-center">
         <div
-          className="absolute inset-0 rounded-full blur-2xl opacity-20"
+          className="absolute inset-0 blur-2xl opacity-20"
           style={{ backgroundColor: accentHex }}
         />
         <MascotSprite
@@ -154,7 +154,7 @@ export const SimpsLoadingState: React.FC<{
         {[0, 1, 2, 3].map((idx) => (
           <span
             key={idx}
-            className="h-1.5 w-6 rounded-full simps-wave-bar"
+            className="h-1.5 w-6 rounded-xs simps-wave-bar"
             style={{
               backgroundColor: idx % 2 === 0 ? accentHex : '#FF5A5F',
               animationDelay: `${idx * 140}ms`,
@@ -196,7 +196,7 @@ export const SimpsEmptyState: React.FC<{
   const cfg = mascotByVariant[variant];
 
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-7 sm:p-10 text-center">
+    <section className="relative overflow-hidden theme-surface-card p-7 sm:p-10 text-center">
       <div className="mx-auto max-w-lg flex flex-col items-center gap-4">
         <div className="relative flex items-center justify-center gap-3">
           {variant === 'bookshelf' && (

@@ -450,10 +450,10 @@ export const MascotSpeechBubble: React.FC<{
   direction?: 'left' | 'right';
 }> = ({ speakerName, accentHex = '#6D28D9', headline, children }) => {
   return (
-    <div className="relative rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] px-5 py-4 shadow-xs">
+    <div className="relative theme-surface-card px-5 py-4 shadow-xs">
       <div className="flex items-center gap-2 mb-1.5">
         <span
-          className="h-2 w-2 rounded-full shrink-0"
+          className="h-2 w-2 rounded-xs shrink-0"
           style={{ backgroundColor: accentHex }}
           aria-hidden="true"
         />
@@ -500,7 +500,7 @@ export const MascotTeachingPanel: React.FC<{
 
   if (visibility === 'hidden') {
     return (
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-4 space-y-2">
+      <div className="theme-surface-card px-5 py-4 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: meta.accentHex }}>
             {meta.name} Note
@@ -546,7 +546,7 @@ export const MascotTeachingPanel: React.FC<{
             onClick={() => setVisibility(visibility === 'full' ? 'compact' : 'hidden')}
             title={visibility === 'full' ? 'Minimize mascot' : 'Hide mascot artwork'}
             aria-label={visibility === 'full' ? 'Minimize mascot' : 'Hide mascot artwork'}
-            className="absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors"
+            className="theme-control absolute right-3 top-3 z-10 inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors"
           >
             {visibility === 'full' ? <Minimize2 className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
             <span className="hidden sm:inline">{visibility === 'full' ? 'Compact' : 'Hide'}</span>

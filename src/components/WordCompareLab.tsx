@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { GitCompare, Loader2, Sparkles, Wand2 } from 'lucide-react';
+import { GitCompare, Loader2, Wand2 } from 'lucide-react';
 import { compareWordsApi, enhanceWordApi } from '../lib/api';
 import { playSoundCue } from '../lib/soundFeedback';
 import type {
@@ -127,7 +127,7 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
   return (
     <div className="space-y-6">
       {/* Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+      <div className="theme-surface-card flex flex-wrap items-center justify-between gap-3 p-3">
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
@@ -135,7 +135,7 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
               playSoundCue('tap');
               setSubTab('compare');
             }}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`theme-control inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               subTab === 'compare'
                 ? 'bg-[var(--accent-primary)] text-white'
                 : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -150,7 +150,7 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
               playSoundCue('tap');
               setSubTab('enhance');
             }}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`theme-control inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               subTab === 'enhance'
                 ? 'bg-[var(--accent-primary)] text-white'
                 : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -165,11 +165,11 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
       {/* WORD COMPARISON LAB */}
       {subTab === 'compare' && (
         <div className="space-y-6">
-          <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-4">
+          <section className="relative overflow-hidden theme-surface-card p-6 space-y-4">
             <AnimeEnvironmentLayer environment="dictionary" />
             <div className="relative z-10 space-y-4">
               <div>
-                <h2 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
+                <h2 className="theme-hero-word text-2xl font-extrabold text-[var(--text-primary)]">
                   Word Comparison Lab
                 </h2>
                 <p className="text-xs text-[var(--text-secondary)] mt-0.5">
@@ -267,14 +267,14 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
 
           {compResult && !compLoading && (
             <section className="space-y-5">
-              <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-3">
-                <p className="text-xs font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+              <div className="theme-surface-card p-6 space-y-3">
+                <p className="text-xs font-semibold text-[var(--accent-primary)]">
                   {compResult.areExactSynonyms
                     ? 'Closely Interchangeable Synonyms'
                     : 'Related Concepts — Not Exact Synonyms in All Contexts'}
                 </p>
                 <p className="text-sm text-[var(--text-primary)] leading-relaxed">{compResult.overview}</p>
-                <p className="font-tamil text-sm font-medium text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                <p className="font-tamil text-sm font-medium text-[var(--accent-primary)]">
                   {compResult.tamilExplanation}
                 </p>
               </div>
@@ -283,7 +283,7 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
                 {compResult.comparisonTable.map((item) => (
                   <article
                     key={item.word}
-                    className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 space-y-3"
+                    className="theme-surface-card p-5 space-y-3"
                   >
                     <div className="flex items-baseline justify-between">
                       <button
@@ -320,11 +320,11 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
       {/* WORD ENHANCEMENT STUDIO */}
       {subTab === 'enhance' && (
         <div className="space-y-6">
-          <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-4">
+          <section className="relative overflow-hidden theme-surface-card p-6 space-y-4">
             <AnimeEnvironmentLayer environment="vocabulary" />
             <div className="relative z-10 space-y-4">
               <div>
-                <h2 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
+                <h2 className="theme-hero-word text-2xl font-extrabold text-[var(--text-primary)]">
                   SIMPS AI Word Nuance Studio
                 </h2>
                 <p className="text-xs text-[var(--text-secondary)] mt-0.5">
@@ -342,9 +342,9 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
                       setEnhanceInput(m.sample);
                       setEnhanceResult(null);
                     }}
-                    className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+                    className={`theme-control px-3.5 py-2 text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
                       enhanceMode === m.id
-                        ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--accent-primary)] dark:text-[#C4B5FD]'
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--accent-primary)]'
                         : 'bg-[var(--bg-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
                     }`}
                   >
@@ -365,14 +365,14 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
                   value={enhanceInput}
                   onChange={(e) => setEnhanceInput(e.target.value)}
                   placeholder={activeEnhanceMeta.placeholder}
-                  className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-sm text-[var(--text-primary)]"
+                  className="theme-control flex-1 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-sm text-[var(--text-primary)]"
                 />
                 <button
                   type="submit"
                   disabled={enhanceLoading}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-5 py-3 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60 whitespace-nowrap shrink-0"
+                  className="theme-control inline-flex items-center justify-center gap-1.5 bg-[var(--accent-primary)] px-5 py-3 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60 whitespace-nowrap shrink-0"
                 >
-                  {enhanceLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                  {enhanceLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
                   <span>{enhanceLoading ? 'Analyzing...' : 'Analyze'}</span>
                 </button>
               </form>
@@ -393,7 +393,7 @@ export const WordCompareLab: React.FC<WordCompareLabProps> = ({ level, onOpenWor
           )}
 
           {enhanceResult && !enhanceLoading && (
-            <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-5">
+            <section className="theme-surface-card p-6 space-y-5">
               <div>
                 <h3 className="font-display text-xl font-bold text-[var(--text-primary)]">{enhanceResult.title}</h3>
                 <p className="mt-1.5 text-sm text-[var(--text-secondary)]">{enhanceResult.summary}</p>

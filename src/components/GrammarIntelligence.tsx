@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, Loader2, Sparkles, Volume2, XCircle } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, Loader2, Volume2, Wand2, XCircle } from 'lucide-react';
 import { GRAMMAR_CURRICULUM, type GrammarLessonItem } from '../data/grammarCurriculum';
 import { correctGrammarApi } from '../lib/api';
 import { playSoundCue } from '../lib/soundFeedback';
@@ -101,28 +101,28 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
   return (
     <div className="space-y-7">
       {/* Header & Mode Switcher with Grammar Atmosphere */}
-      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 shadow-xs">
+      <section className="relative overflow-hidden theme-surface-card p-6 sm:p-8 shadow-xs">
         <AnimeEnvironmentLayer environment="grammar" />
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--cat-grammar)] dark:text-[#C4B5FD]">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
               Grammar &amp; Clarity Studio
             </p>
-            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+            <h1 className="mt-1 theme-hero-word text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
               Grammar Intelligence
             </h1>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
               Compare before/after sentence fixes with bilingual Tamil explanations or master grammar step by step.
             </p>
           </div>
-          <div className="inline-flex rounded-xl bg-[var(--bg-subtle)] p-1 border border-[var(--border-subtle)] self-start">
+          <div className="theme-control inline-flex bg-[var(--bg-subtle)] p-1 border border-[var(--border-subtle)] self-start">
             <button
               type="button"
               onClick={() => {
                 playSoundCue('tap');
                 setActiveTab('corrector');
               }}
-              className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`theme-control px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 activeTab === 'corrector'
                   ? 'bg-[var(--accent-primary)] text-white'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -136,7 +136,7 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
                 playSoundCue('tap');
                 setActiveTab('lab');
               }}
-              className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+              className={`theme-control px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                 activeTab === 'lab'
                   ? 'bg-[var(--accent-primary)] text-white'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -151,7 +151,7 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
       {/* TAB 1: AI GRAMMAR CORRECTOR */}
       {activeTab === 'corrector' && (
         <div className="space-y-6">
-          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
+          <section className="theme-surface-card p-6 sm:p-8 space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               {(
                 [
@@ -213,12 +213,12 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-6 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                  className="theme-control inline-flex items-center justify-center gap-2 bg-[var(--accent-primary)] px-6 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
                 >
                   {loading ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Sparkles className="h-4 w-4" />
+                    <CheckCircle2 className="h-4 w-4" />
                   )}
                   <span>{loading ? 'Checking...' : 'Check Grammar'}</span>
                 </button>
@@ -226,7 +226,7 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
             </form>
 
             {error && (
-              <div role="alert" className="rounded-xl border border-rose-300/60 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-200">
+              <div role="alert" className="theme-control border border-rose-300/60 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-200">
                 {error}
               </div>
             )}
@@ -250,9 +250,9 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleCorrect()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95"
+                  className="theme-control inline-flex items-center gap-2 bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95"
                 >
-                  <Sparkles className="h-4 w-4" />
+                  <Wand2 className="h-4 w-4" />
                   <span>Check Sample Sentence</span>
                 </button>
               }
@@ -262,7 +262,7 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
           {correction && !loading && (
             <section className="space-y-6">
               {/* Visual Before -> After Transformation */}
-              <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
+              <div className="theme-surface-card p-6 sm:p-8 space-y-5">
                 <div className="grid gap-5 md:grid-cols-11 items-center">
                   <div className="md:col-span-5 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-4">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-300">
@@ -318,7 +318,7 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
               </div>
 
               {correction.errors.length > 0 && (
-                <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-4">
+                <div className="theme-surface-card p-6 sm:p-8 space-y-4">
                   <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
                     Detailed Rule Breakdown
                   </h3>
@@ -326,7 +326,7 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
                     {correction.errors.map((errItem, idx) => (
                       <div key={idx} className="py-4 first:pt-0 last:pb-0 space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                          <span className="text-xs font-bold text-[var(--accent-primary)]">
                             {errItem.category} · {errItem.rule}
                           </span>
                           <span className="text-xs font-mono">
@@ -358,15 +358,15 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
         <div className="grid gap-6 lg:grid-cols-12 items-start">
           {/* Curriculum Navigation */}
           <div className="lg:col-span-4 space-y-4">
-            <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 space-y-4">
+            <div className="theme-surface-card p-5 space-y-4">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
                   <span>Lab Progress</span>
                   <span>{labPercent}% ({completedTopics.length}/{GRAMMAR_CURRICULUM.length})</span>
                 </div>
-                <div className="h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+                <div className="h-2 rounded-xs bg-[var(--bg-subtle)] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300"
+                    className="h-full rounded-xs bg-[var(--accent-primary)] transition-all duration-300"
                     style={{ width: `${labPercent}%` }}
                   />
                 </div>
@@ -427,25 +427,25 @@ export const GrammarIntelligence: React.FC<GrammarIntelligenceProps> = ({
 
           {/* Lesson Workspace */}
           <div className="lg:col-span-8 space-y-6">
-            <article className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-6">
+            <article className="theme-surface-card p-6 sm:p-8 space-y-6">
               <div>
                 <p className="text-xs font-semibold text-[var(--text-muted)]">
                   {activeLesson.level} · <span className="font-tamil">{activeLesson.tamilTitle}</span>
                 </p>
-                <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+                <h2 className="mt-1 theme-hero-word text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
                   {activeLesson.title}
                 </h2>
                 {activeLesson.simpleDefinition && (
-                  <p className="mt-2 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)]">
-                    <strong className="text-[var(--accent-primary)] dark:text-[#C4B5FD]">Simple Definition: </strong>
+                  <p className="mt-2 theme-control bg-[var(--bg-subtle)] border border-[var(--border-subtle)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)]">
+                    <strong className="text-[var(--accent-primary)]">Simple Definition: </strong>
                     {activeLesson.simpleDefinition}
                   </p>
                 )}
               </div>
 
               {activeLesson.formula && (
-                <div className="rounded-2xl bg-[#141933] dark:bg-[#0B0E1A] border border-[#252D4B] px-5 py-3.5 text-xs sm:text-sm font-mono text-[#FCD34D]">
-                  <span className="block text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Formula / Pattern</span>
+                <div className="theme-control bg-[var(--bg-subtle)] border border-[var(--border-strong)] px-5 py-3.5 text-xs sm:text-sm font-mono font-semibold text-[var(--accent-primary)]">
+                  <span className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-0.5">Formula / Pattern</span>
                   {activeLesson.formula}
                 </div>
               )}

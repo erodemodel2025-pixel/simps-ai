@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Layers, Loader2, Sparkles, Volume2 } from 'lucide-react';
+import { ArrowRight, Layers, Loader2, Volume2, Wand2 } from 'lucide-react';
 import { buildSentenceApi } from '../lib/api';
 import { playSoundCue } from '../lib/soundFeedback';
 import { isSpeechSupported, speakText } from '../lib/speech';
@@ -63,16 +63,16 @@ export const SentenceBuilder: React.FC<SentenceBuilderProps> = ({ level }) => {
 
   return (
     <div className="space-y-7">
-      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 shadow-xs">
+      <section className="relative overflow-hidden theme-surface-card p-6 sm:p-8 shadow-xs">
         <AnimeEnvironmentLayer environment="grammar" />
         <div className="relative z-10 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--cat-grammar)] dark:text-[#C4B5FD]">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
                 <Layers className="h-4 w-4" />
                 <span>Syntax Assembly Studio</span>
               </div>
-              <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+              <h1 className="mt-1 theme-hero-word text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
                 Interactive Sentence Builder
               </h1>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -187,9 +187,9 @@ export const SentenceBuilder: React.FC<SentenceBuilderProps> = ({ level }) => {
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-6 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                className="theme-control inline-flex items-center gap-2 bg-[var(--accent-primary)] px-6 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
               >
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
                 <span>{loading ? 'Building...' : 'Build & Expand Sentence'}</span>
               </button>
             </div>
@@ -216,9 +216,9 @@ export const SentenceBuilder: React.FC<SentenceBuilderProps> = ({ level }) => {
             <button
               type="button"
               onClick={() => void handleBuild()}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95"
+              className="theme-control inline-flex items-center gap-2 bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95"
             >
-              <Sparkles className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4" />
               <span>Build Example Sentence</span>
             </button>
           }
@@ -236,7 +236,7 @@ export const SentenceBuilder: React.FC<SentenceBuilderProps> = ({ level }) => {
             ].map((card) => (
               <div
                 key={card.stage}
-                className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 flex flex-col justify-between gap-4"
+                className="theme-surface-card p-5 flex flex-col justify-between gap-4"
               >
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider" style={{ color: card.color }}>
@@ -250,7 +250,7 @@ export const SentenceBuilder: React.FC<SentenceBuilderProps> = ({ level }) => {
                   type="button"
                   onClick={() => speakText(card.text, { rate: 'normal' })}
                   disabled={!isSpeechSupported()}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--cat-speaking)] hover:underline self-start disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:underline self-start disabled:opacity-50"
                 >
                   <Volume2 className="h-3.5 w-3.5" />
                   <span>Listen</span>
@@ -260,8 +260,8 @@ export const SentenceBuilder: React.FC<SentenceBuilderProps> = ({ level }) => {
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
-            <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+            <div className="theme-surface-card p-6 space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
                 தமிழ் மொழிபெயர்ப்பு &amp; ஒழுங்கு
               </p>
               <p className="font-tamil text-base font-semibold text-[var(--text-primary)]">
@@ -271,7 +271,7 @@ export const SentenceBuilder: React.FC<SentenceBuilderProps> = ({ level }) => {
                 {result.tamilWordOrderNote}
               </p>
             </div>
-            <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-2">
+            <div className="theme-surface-card p-6 space-y-2">
               <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#93C5FD]">
                 Why Word Order Matters
               </p>

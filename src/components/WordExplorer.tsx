@@ -23,6 +23,7 @@ import {
 import { playSoundCue } from '../lib/soundFeedback';
 import {
   playAudioOrSpeak,
+  replayAudioOrSpeak,
   stopSpeaking,
   type PlayedAudioSource,
   type SpeechAccent,
@@ -471,10 +472,9 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
     stopSpeaking();
     setAudioError('');
     setAudioPulse(true);
-    void playAudioOrSpeak(displayWord, primaryWord?.audioUrl, {
+    void replayAudioOrSpeak(displayWord, primaryWord?.audioUrl, {
       audioUrls: primaryWord?.audioUrls,
       accent: speechAccent,
-      rate: 'slow',
       voiceURI: speechVoiceURI || undefined,
       onLoadingChange: setAudioLoading,
       onSourceResolved: (source, detail) => {
@@ -482,18 +482,13 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
         setAudioSourceNote(detail || '');
       },
       onEnd: () => {
-        window.setTimeout(() => {
-          void playAudioOrSpeak(displayWord, primaryWord?.audioUrl, {
-            audioUrls: primaryWord?.audioUrls,
-            accent: speechAccent,
-            rate: 'normal',
-            voiceURI: speechVoiceURI || undefined,
-            onEnd: () => {
-              setAudioPulse(false);
-              setAudioLoading(false);
-            },
-          });
-        }, 280);
+        setAudioPulse(false);
+        setAudioLoading(false);
+      },
+      onError: (msg) => {
+        setAudioError(msg);
+        setAudioPulse(false);
+        setAudioLoading(false);
       },
     });
   };

@@ -16,12 +16,12 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onClearAllData }) => {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      <div className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-10">
+      <div className="relative overflow-hidden theme-surface-card p-6 sm:p-10">
         <AnimeEnvironmentLayer environment="discover" />
         <div className="relative z-10">
-          <div className="flex items-center gap-3 text-[var(--accent-primary)] dark:text-[#C4B5FD] mb-4">
+          <div className="flex items-center gap-3 text-[var(--accent-primary)] mb-4">
             <ShieldCheck className="h-6 w-6" />
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+            <h1 className="theme-hero-word text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
               Privacy &amp; Safety
             </h1>
           </div>
@@ -31,7 +31,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onClearAllData }) => {
           </p>
 
           <div className="mt-6 space-y-4 text-sm text-[var(--text-secondary)] leading-relaxed">
-            <div className="rounded-2xl bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
+            <div className="theme-control bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
               <h2 className="font-semibold text-[var(--text-primary)]">No Unnecessary Personal Details</h2>
               <p className="mt-1 text-[var(--text-muted)]">
                 You do not need an account, phone number, email address, or personal identifier to
@@ -39,7 +39,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onClearAllData }) => {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
+            <div className="theme-control bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
               <h2 className="font-semibold text-[var(--text-primary)]">
                 Local Preferences, Learning Profile &amp; Spaced Review
               </h2>
@@ -50,7 +50,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onClearAllData }) => {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
+            <div className="theme-control bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
               <h2 className="font-semibold text-[var(--text-primary)]">Consent-Only Pronunciation Practice</h2>
               <p className="mt-1 text-[var(--text-muted)]">
                 Microphone pronunciation checks only run when you explicitly click the Speak button.
@@ -58,7 +58,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onClearAllData }) => {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
+            <div className="theme-control bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
               <h2 className="font-semibold text-[var(--text-primary)]">Server Protection</h2>
               <p className="mt-1 text-[var(--text-muted)]">
                 All dictionary queries, image requests, and AI prompts run through rate-limited,
@@ -79,7 +79,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onClearAllData }) => {
             <button
               type="button"
               onClick={handleClear}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-300/60 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-700 dark:text-rose-200 hover:bg-rose-500/20 transition-colors whitespace-nowrap shrink-0"
+              className="theme-control inline-flex items-center justify-center gap-2 border border-rose-300/60 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-700 dark:text-rose-200 hover:bg-rose-500/20 transition-colors whitespace-nowrap shrink-0"
             >
               <Trash2 className="h-4 w-4" />
               <span>Clear Local Data</span>

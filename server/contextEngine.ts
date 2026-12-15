@@ -162,6 +162,267 @@ const POLYSEMOUS_RULES: PolysemousDomainRule[] = [
       },
     ],
   },
+  {
+    lemma: 'book',
+    forms: ['book', 'books', 'booked', 'booking'],
+    domains: [
+      {
+        domainLabel: 'Travel & Reservations',
+        expectedPos: 'verb',
+        triggerWords: ['ticket', 'flight', 'hotel', 'room', 'seat', 'table', 'train', 'trip', 'holiday', 'early', 'reserve', 'online', 'appointment'],
+        senseKeywords: 'reserve arrange ticket flight hotel seat',
+        reasonTemplate: 'Sentence refers to travel or appointments, selecting the "reserve in advance" verb sense of "book".',
+      },
+      {
+        domainLabel: 'Reading & Literature',
+        expectedPos: 'noun',
+        triggerWords: ['read', 'reading', 'page', 'pages', 'chapter', 'library', 'author', 'novel', 'cover', 'shelf', 'published', 'borrow', 'story'],
+        senseKeywords: 'written printed pages bound cover reading library',
+        reasonTemplate: 'Sentence mentions reading or pages, selecting the printed work sense of "book".',
+      },
+    ],
+  },
+  {
+    lemma: 'watch',
+    forms: ['watch', 'watches', 'watched', 'watching'],
+    domains: [
+      {
+        domainLabel: 'Timepieces & Accessories',
+        expectedPos: 'noun',
+        triggerWords: ['wrist', 'strap', 'battery', 'clock', 'timepiece', 'dial', 'rolex', 'broke', 'stopped', 'gold', 'silver', 'wore', 'wearing'],
+        senseKeywords: 'small timepiece worn wrist strap',
+        reasonTemplate: 'Sentence mentions wrist or clock cues, selecting the wrist timepiece sense of "watch".',
+      },
+      {
+        domainLabel: 'Observation & Media',
+        expectedPos: 'verb',
+        triggerWords: ['movie', 'film', 'match', 'game', 'news', 'closely', 'children', 'stars', 'birds', 'television', 'tv', 'video', 'carefully'],
+        senseKeywords: 'look at observe attentively screen movie',
+        reasonTemplate: 'Sentence describes looking attentively at something, selecting the "observe" verb sense of "watch".',
+      },
+    ],
+  },
+  {
+    lemma: 'bear',
+    forms: ['bear', 'bears', 'bore', 'borne', 'bearing'],
+    domains: [
+      {
+        domainLabel: 'Nature & Wildlife',
+        expectedPos: 'noun',
+        triggerWords: ['polar', 'grizzly', 'forest', 'woods', 'cub', 'honey', 'cave', 'hibernate', 'fur', 'wild', 'zoo', 'claws'],
+        senseKeywords: 'large heavy mammal thick fur forest',
+        reasonTemplate: 'Sentence describes wildlife habitats, selecting the wild animal sense of "bear".',
+      },
+      {
+        domainLabel: 'Responsibility & Endurance',
+        expectedPos: 'verb',
+        triggerWords: ['pain', 'weight', 'cost', 'responsibility', 'burden', 'mind', 'fruit', 'witness', 'pressure', 'hardship', 'cannot', 'couldnt'],
+        senseKeywords: 'endure carry support tolerate weight responsibility',
+        reasonTemplate: 'Sentence refers to hardship, cost, or weight, selecting the "endure or carry" verb sense of "bear".',
+      },
+    ],
+  },
+  {
+    lemma: 'bark',
+    forms: ['bark', 'barks', 'barked', 'barking'],
+    domains: [
+      {
+        domainLabel: 'Botany & Trees',
+        expectedPos: 'noun',
+        triggerWords: ['tree', 'oak', 'pine', 'trunk', 'wood', 'rough', 'cinnamon', 'peel', 'peeling', 'forest', 'stem'],
+        senseKeywords: 'tough protective outer covering tree trunk wood',
+        reasonTemplate: 'Sentence refers to trees or trunks, selecting the outer tree layer sense of "bark".',
+      },
+      {
+        domainLabel: 'Animals & Sound',
+        expectedPos: 'verb',
+        triggerWords: ['dog', 'puppy', 'loudly', 'stranger', 'gate', 'night', 'hound', 'dogs', 'noise', 'mail'],
+        senseKeywords: 'sharp explosive cry dog sound',
+        reasonTemplate: 'Sentence refers to a dog or loud sound, selecting the dog sound sense of "bark".',
+      },
+    ],
+  },
+  {
+    lemma: 'crane',
+    forms: ['crane', 'cranes', 'craned', 'craning'],
+    domains: [
+      {
+        domainLabel: 'Construction & Engineering',
+        expectedPos: 'noun',
+        triggerWords: ['construction', 'steel', 'beam', 'lift', 'building', 'site', 'tower', 'cargo', 'port', 'heavy', 'operator'],
+        senseKeywords: 'tall machine lift heavy objects construction',
+        reasonTemplate: 'Sentence describes heavy lifting at a site, selecting the construction machine sense of "crane".',
+      },
+      {
+        domainLabel: 'Nature & Birds',
+        expectedPos: 'noun',
+        triggerWords: ['bird', 'wetland', 'marsh', 'lake', 'wings', 'migratory', 'neck', 'feathers', 'flock', 'legs'],
+        senseKeywords: 'tall long-legged bird wetland feathers',
+        reasonTemplate: 'Sentence mentions birds or wetlands, selecting the long-legged bird sense of "crane".',
+      },
+    ],
+  },
+  {
+    lemma: 'scale',
+    forms: ['scale', 'scales', 'scaled', 'scaling'],
+    domains: [
+      {
+        domainLabel: 'Measurement & Weight',
+        expectedPos: 'noun',
+        triggerWords: ['weight', 'weigh', 'grams', 'kilograms', 'kitchen', 'bathroom', 'balance', 'measure', 'chart', 'map', 'ratio', 'large'],
+        senseKeywords: 'instrument weighing measure extent ratio map',
+        reasonTemplate: 'Sentence refers to weight or measurement, selecting the weighing/measurement sense of "scale".',
+      },
+      {
+        domainLabel: 'Nature & Biology',
+        expectedPos: 'noun',
+        triggerWords: ['fish', 'snake', 'reptile', 'dragon', 'skin', 'shiny', 'fins', 'protective', 'plates'],
+        senseKeywords: 'small thin horny bony plate skin fish reptile',
+        reasonTemplate: 'Sentence refers to fish or reptile skin, selecting the biological plate sense of "scale".',
+      },
+      {
+        domainLabel: 'Climbing & Mountaineering',
+        expectedPos: 'verb',
+        triggerWords: ['mountain', 'wall', 'cliff', 'peak', 'summit', 'ladder', 'fence', 'heights'],
+        senseKeywords: 'climb up reach summit cliff mountain',
+        reasonTemplate: 'Sentence describes climbing heights, selecting the "climb up" verb sense of "scale".',
+      },
+    ],
+  },
+  {
+    lemma: 'date',
+    forms: ['date', 'dates', 'dated', 'dating'],
+    domains: [
+      {
+        domainLabel: 'Food & Botany',
+        expectedPos: 'noun',
+        triggerWords: ['palm', 'sweet', 'fruit', 'dried', 'syrup', 'dessert', 'eat', 'ate', 'nuts', 'ramadan'],
+        senseKeywords: 'sweet dark brown fruit palm tree',
+        reasonTemplate: 'Sentence mentions fruit or palm trees, selecting the edible sweet fruit sense of "date".',
+      },
+      {
+        domainLabel: 'Time & Calendar',
+        expectedPos: 'noun',
+        triggerWords: ['calendar', 'month', 'year', 'birth', 'expiry', 'deadline', 'day', 'scheduled', 'written', 'today', 'stamp'],
+        senseKeywords: 'day month year calendar specified time',
+        reasonTemplate: 'Sentence mentions calendar or deadlines, selecting the calendar day sense of "date".',
+      },
+    ],
+  },
+  {
+    lemma: 'seal',
+    forms: ['seal', 'seals', 'sealed', 'sealing'],
+    domains: [
+      {
+        domainLabel: 'Marine Wildlife',
+        expectedPos: 'noun',
+        triggerWords: ['ocean', 'sea', 'ice', 'arctic', 'fish', 'swim', 'aquarium', 'whiskers', 'flippers', 'beach'],
+        senseKeywords: 'fish-eating aquatic mammal flippers sea ice',
+        reasonTemplate: 'Sentence refers to ocean or marine habitats, selecting the marine mammal sense of "seal".',
+      },
+      {
+        domainLabel: 'Documents & Packaging',
+        expectedPos: 'verb',
+        triggerWords: ['envelope', 'letter', 'jar', 'bottle', 'airtight', 'wax', 'official', 'stamp', 'shut', 'tightly', 'package'],
+        senseKeywords: 'fasten close securely airtight official stamp',
+        reasonTemplate: 'Sentence refers to envelopes, jars, or stamps, selecting the "close tightly or authenticate" sense of "seal".',
+      },
+    ],
+  },
+  {
+    lemma: 'fair',
+    forms: ['fair', 'fairer', 'fairest', 'fairs'],
+    domains: [
+      {
+        domainLabel: 'Justice & Ethics',
+        expectedPos: 'adjective',
+        triggerWords: ['decision', 'judge', 'trial', 'equal', 'treat', 'rule', 'rules', 'share', 'price', 'honest', 'impartial', 'play'],
+        senseKeywords: 'impartial just free from favoritism equal',
+        reasonTemplate: 'Sentence mentions rules, judgment, or equality, selecting the "just and impartial" sense of "fair".',
+      },
+      {
+        domainLabel: 'Events & Gatherings',
+        expectedPos: 'noun',
+        triggerWords: ['book', 'science', 'village', 'rides', 'ferris', 'stalls', 'carnival', 'trade', 'job', 'exhibition'],
+        senseKeywords: 'gathering stalls exhibition amusement trade event',
+        reasonTemplate: 'Sentence mentions stalls or public events, selecting the exhibition/gathering sense of "fair".',
+      },
+    ],
+  },
+  {
+    lemma: 'charge',
+    forms: ['charge', 'charges', 'charged', 'charging'],
+    domains: [
+      {
+        domainLabel: 'Science & Technology',
+        expectedPos: 'verb',
+        triggerWords: ['battery', 'phone', 'laptop', 'cable', 'electric', 'electrical', 'positive', 'negative', 'ion', 'volt', 'percent'],
+        senseKeywords: 'store electrical energy battery electric',
+        reasonTemplate: 'Sentence refers to batteries or electricity, selecting the electrical energy sense of "charge".',
+      },
+      {
+        domainLabel: 'Finance & Commerce',
+        expectedPos: 'verb',
+        triggerWords: ['fee', 'price', 'extra', 'card', 'credit', 'rupees', 'dollars', 'free', 'bill', 'admission', 'service'],
+        senseKeywords: 'demand price amount service payment fee',
+        reasonTemplate: 'Sentence mentions prices or fees, selecting the financial payment sense of "charge".',
+      },
+      {
+        domainLabel: 'Law & Responsibility',
+        expectedPos: 'noun',
+        triggerWords: ['police', 'court', 'crime', 'accused', 'in', 'officer', 'department', 'manager'],
+        senseKeywords: 'formal accusation crime authority care',
+        reasonTemplate: 'Sentence refers to law or authority, selecting the legal accusation or control sense of "charge".',
+      },
+    ],
+  },
+  {
+    lemma: 'park',
+    forms: ['park', 'parks', 'parked', 'parking'],
+    domains: [
+      {
+        domainLabel: 'Transport & Driving',
+        expectedPos: 'verb',
+        triggerWords: ['car', 'vehicle', 'bike', 'garage', 'lot', 'street', 'curb', 'drive', 'driver', 'space', 'meter'],
+        senseKeywords: 'bring vehicle halt leave temporarily',
+        reasonTemplate: 'Sentence mentions a car or street space, selecting the "leave a vehicle" verb sense of "park".',
+      },
+      {
+        domainLabel: 'Nature & Recreation',
+        expectedPos: 'noun',
+        triggerWords: ['trees', 'bench', 'walk', 'children', 'picnic', 'grass', 'green', 'national', 'playground', 'fountain'],
+        senseKeywords: 'public green garden recreation trees benches',
+        reasonTemplate: 'Sentence refers to green spaces or walking outdoors, selecting the public garden sense of "park".',
+      },
+    ],
+  },
+  {
+    lemma: 'rock',
+    forms: ['rock', 'rocks', 'rocked', 'rocking'],
+    domains: [
+      {
+        domainLabel: 'Geology & Nature',
+        expectedPos: 'noun',
+        triggerWords: ['stone', 'cliff', 'mountain', 'boulder', 'climb', 'mineral', 'hard', 'cave', 'river', 'sedimentary'],
+        senseKeywords: 'solid mineral material earth surface stone',
+        reasonTemplate: 'Sentence refers to stone or cliffs, selecting the geological stone sense of "rock".',
+      },
+      {
+        domainLabel: 'Music & Culture',
+        expectedPos: 'noun',
+        triggerWords: ['band', 'guitar', 'concert', 'music', 'song', 'album', 'drums', 'pop', 'stage'],
+        senseKeywords: 'popular music electric guitars strong beat',
+        reasonTemplate: 'Sentence mentions music or instruments, selecting the music genre sense of "rock".',
+      },
+      {
+        domainLabel: 'Movement & Motion',
+        expectedPos: 'verb',
+        triggerWords: ['cradle', 'baby', 'boat', 'waves', 'chair', 'gently', 'back', 'forth', 'earthquake'],
+        senseKeywords: 'move gently back forth sway shake',
+        reasonTemplate: 'Sentence describes swaying back and forth, selecting the movement verb sense of "rock".',
+      },
+    ],
+  },
 ];
 
 const CONTEXT_STOPWORDS = new Set([

@@ -856,6 +856,11 @@ export interface PronunciationDossier {
   tamilApproximation: string;
   tamilDisclaimer: string;
   audioUrl?: string;
+  audioUrls?: {
+    us?: string;
+    uk?: string;
+    in?: string;
+  };
 }
 
 export type StoryFormat =

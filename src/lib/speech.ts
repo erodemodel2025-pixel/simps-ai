@@ -22,6 +22,11 @@ export interface SpeakOptions {
 
 let activeAudioElement: HTMLAudioElement | null = null;
 let activePlaybackToken = 0;
+let pendingReplayTimer: number | null = null;
+
+export function getActivePlaybackToken(): number {
+  return activePlaybackToken;
+}
 
 export function isSpeechSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -29,6 +34,10 @@ export function isSpeechSupported(): boolean {
 
 export function stopSpeaking(): void {
   activePlaybackToken += 1;
+  if (pendingReplayTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(pendingReplayTimer);
+    pendingReplayTimer = null;
+  }
   if (activeAudioElement) {
     try {
       activeAudioElement.pause();
@@ -233,7 +242,7 @@ export async function playAudioOrSpeak(
       audio.onerror = () => {
         if (token !== activePlaybackToken) return;
         activeAudioElement = null;
-        speakText(cleanText, options);
+        void speakText(cleanText, options);
       };
       await audio.play();
       if (token === activePlaybackToken) {
@@ -290,6 +299,44 @@ export async function playAudioOrSpeak(
     return { supported: true, source: 'synthesized_tts' };
   }
   return speakText(cleanText, options);
+}
+
+/**
+ * Plays slow pass followed by normal speed pass with strict token cancellation
+ * so rapid clicks or word changes never overlap mid-pause.
+ */
+export async function replayAudioOrSpeak(
+  text: string,
+  audioUrl?: string,
+  options: Omit<SpeakOptions, 'rate'> = {}
+): Promise<{ supported: boolean; source: PlayedAudioSource; message?: string }> {
+  const cleanText = text.trim();
+  if (!cleanText) {
+    options.onEnd?.();
+    return { supported: false, source: 'unavailable', message: 'No word selected to pronounce.' };
+  }
+
+  const firstResult = await playAudioOrSpeak(cleanText, audioUrl, {
+    ...options,
+    rate: 'slow',
+    onEnd: () => {
+      const capturedToken = activePlaybackToken;
+      if (typeof window === 'undefined') {
+        options.onEnd?.();
+        return;
+      }
+      pendingReplayTimer = window.setTimeout(() => {
+        pendingReplayTimer = null;
+        if (capturedToken !== activePlaybackToken) return;
+        void playAudioOrSpeak(cleanText, audioUrl, {
+          ...options,
+          rate: 'normal',
+        });
+      }, 280);
+    },
+  });
+
+  return firstResult;
 }
 
 export interface BrowserSpeechRecognitionResult {

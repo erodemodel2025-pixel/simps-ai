@@ -479,6 +479,7 @@ export function buildPronunciationDossier(input: {
   ipa?: string;
   phonetic?: string;
   audioUrl?: string;
+  audioUrls?: { us?: string; uk?: string; in?: string };
 }): PronunciationDossier {
   const cleanWord = input.word.trim().split(/\s+/)[0] || input.word.trim();
   const key = cleanWord.toLowerCase();
@@ -505,6 +506,7 @@ export function buildPronunciationDossier(input: {
       tamilApproximation: curated.tamilApproximation,
       tamilDisclaimer: TAMIL_DISCLAIMER,
       audioUrl: input.audioUrl,
+      audioUrls: input.audioUrls,
     };
   }
 
@@ -554,6 +556,7 @@ export function buildPronunciationDossier(input: {
     tamilApproximation: approximateTamilSyllables(rawSylls),
     tamilDisclaimer: TAMIL_DISCLAIMER,
     audioUrl: input.audioUrl,
+    audioUrls: input.audioUrls,
   };
 }
 
@@ -566,6 +569,7 @@ export async function analyzeWordPronunciationAsync(rawWord: string): Promise<Pr
     return buildPronunciationDossier({
       word: dict?.word || cleanWord,
       audioUrl: dict?.audioUrl,
+      audioUrls: dict?.audioUrls,
     });
   }
 
@@ -575,5 +579,6 @@ export async function analyzeWordPronunciationAsync(rawWord: string): Promise<Pr
     ipa: dict?.ipa,
     phonetic: dict?.phonetic,
     audioUrl: dict?.audioUrl,
+    audioUrls: dict?.audioUrls,
   });
 }

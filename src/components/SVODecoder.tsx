@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, GitBranch, Loader2, Sparkles, Volume2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, GitBranch, Loader2, Play, Volume2 } from 'lucide-react';
 import { analyzeSVOApi } from '../lib/api';
 import { playSoundCue } from '../lib/soundFeedback';
 import { isSpeechSupported, playAudioOrSpeak } from '../lib/speech';
@@ -129,16 +129,16 @@ export const SVODecoder: React.FC<SVODecoderProps> = ({ level }) => {
   return (
     <div className="space-y-7">
       {/* Studio Hero with Grammar Backdrop */}
-      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 shadow-xs">
+      <section className="relative overflow-hidden theme-surface-card p-6 sm:p-8 shadow-xs">
         <AnimeEnvironmentLayer environment="grammar" />
         <div className="relative z-10 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--cat-grammar)] dark:text-[#C4B5FD]">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
                 <GitBranch className="h-4 w-4" />
                 <span>Visual Grammar Studio</span>
               </div>
-              <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+              <h1 className="mt-1 theme-hero-word text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
                 SVO Sentence Decoder
               </h1>
               <p className="mt-1 text-sm text-[var(--text-secondary)] max-w-2xl">
@@ -159,14 +159,14 @@ export const SVODecoder: React.FC<SVODecoderProps> = ({ level }) => {
               value={sentence}
               onChange={(e) => setSentence(e.target.value)}
               placeholder="Enter a sentence (e.g., The student reads a book.)"
-              className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-base text-[var(--text-primary)] focus:border-[var(--cat-grammar)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+              className="theme-control flex-1 border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-base text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:bg-[var(--bg-elevated)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-6 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+              className="theme-control inline-flex items-center justify-center gap-2 bg-[var(--accent-primary)] px-6 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
             >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
               <span>{loading ? 'Decoding...' : 'Decode Sentence'}</span>
             </button>
           </form>
@@ -214,9 +214,9 @@ export const SVODecoder: React.FC<SVODecoderProps> = ({ level }) => {
             <button
               type="button"
               onClick={() => void handleAnalyze(sentence)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95"
+              className="theme-control inline-flex items-center gap-2 bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95"
             >
-              <Sparkles className="h-4 w-4" />
+              <GitBranch className="h-4 w-4" />
               <span>Decode &ldquo;{sentence}&rdquo;</span>
             </button>
           }
@@ -226,7 +226,7 @@ export const SVODecoder: React.FC<SVODecoderProps> = ({ level }) => {
       {result && !loading && (
         <div className="space-y-6">
           {/* Pattern Overview & Interactive Color-Coded Token Diagram */}
-          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
+          <section className="theme-surface-card p-6 sm:p-8 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-[var(--text-muted)]">
@@ -353,12 +353,12 @@ export const SVODecoder: React.FC<SVODecoderProps> = ({ level }) => {
           </section>
 
           {/* Visual Word-Order Bridge: English SVO vs Tamil SOV */}
-          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-4">
+          <section className="theme-surface-card p-6 space-y-4">
             <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
               Word Order Comparison · English SVO vs Tamil SOV
             </h3>
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-4 space-y-2">
+              <div className="theme-control bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-4 space-y-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#93C5FD]">
                   English Word Order (S → V → O)
                 </p>
@@ -374,8 +374,8 @@ export const SVODecoder: React.FC<SVODecoderProps> = ({ level }) => {
                   </span>
                 </div>
               </div>
-              <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-4 space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+              <div className="theme-control bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-4 space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
                   தமிழ் சொல் வரிசை (S → O → V)
                 </p>
                 <p className="font-tamil text-sm font-semibold text-[var(--text-primary)]">
@@ -387,14 +387,14 @@ export const SVODecoder: React.FC<SVODecoderProps> = ({ level }) => {
 
           {/* Detected Components + Tamil Guide */}
           <section className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6">
+            <div className="theme-surface-card p-6">
               <h3 className="font-display text-lg font-bold text-[var(--text-primary)] mb-4">
                 Detected Sentence Components
               </h3>
               <dl className="divide-y divide-[var(--border-subtle)] text-sm">
                 <div className="flex justify-between gap-4 py-2.5 first:pt-0">
                   <dt className="text-[var(--text-muted)]">Subject</dt>
-                  <dd className="font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD] text-right">
+                  <dd className="font-semibold text-[var(--accent-primary)] text-right">
                     {result.components.subject || 'Implied (You)'}
                   </dd>
                 </div>
@@ -437,13 +437,13 @@ export const SVODecoder: React.FC<SVODecoderProps> = ({ level }) => {
               </dl>
             </div>
 
-            <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-3">
+            <div className="theme-surface-card p-6 space-y-3">
               <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
                 தமிழ் விளக்கம் (Tamil SVO Guide)
               </h3>
               <div className="divide-y divide-[var(--border-subtle)] text-sm">
                 <div className="py-2.5 first:pt-0">
-                  <p className="text-xs font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                  <p className="text-xs font-semibold text-[var(--accent-primary)]">
                     Subject (செயலைச் செய்பவர்)
                   </p>
                   <p className="mt-0.5 font-tamil font-medium text-[var(--text-primary)]">
@@ -471,7 +471,7 @@ export const SVODecoder: React.FC<SVODecoderProps> = ({ level }) => {
           </section>
 
           {/* Sentence Intelligence: Mistake Check, Predicate/Objects/Clauses & 4 Rewrites */}
-          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
+          <section className="theme-surface-card p-6 sm:p-8 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[var(--cat-grammar)] dark:text-[#C4B5FD]">

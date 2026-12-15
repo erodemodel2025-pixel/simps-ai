@@ -14,6 +14,9 @@ import { buildDeterministicSVOAnalysis } from '../server/fallbacks';
 import { GRAMMAR_CURRICULUM } from '../src/data/grammarCurriculum';
 import { ALL_QUIZ_QUESTION_TYPES, buildUniqueQuizSession } from '../src/data/quizBank';
 import { normalizeThemeMode } from '../src/lib/storage';
+import { renderVisualPlateSvg } from '../server/visualPlateSvg';
+import { buildConceptualVisualItems } from '../server/imageService';
+import { buildPronunciationDossier } from '../server/agents/pronunciationAgent';
 
 test('Three design systems and Settings live preview theme selector exist cleanly', () => {
   assert.equal(normalizeThemeMode('light'), 'oxford');
@@ -285,3 +288,114 @@ test('Grammar & Vocabulary curriculum covers idioms, phrasal verbs, advanced voc
   const quiz = buildUniqueQuizSession({ difficulty: 'all', topicFilter: 'all', savedCards: [], count: 10 });
   assert.equal(quiz.length, 10);
 });
+
+test('Expanded Contextual Meaning Engine accurately disambiguates everyday polysemous words', () => {
+  const bookReserve = extractContextualDisambiguation('I need to book a flight ticket');
+  assert.ok(bookReserve);
+  assert.equal(bookReserve!.word, 'book');
+  assert.equal(bookReserve!.expectedPos, 'verb');
+  assert.equal(bookReserve!.domainLabel, 'Travel & Reservations');
+
+  const bookNoun = extractContextualDisambiguation('She will read a book tonight');
+  assert.ok(bookNoun);
+  assert.equal(bookNoun!.word, 'book');
+  assert.equal(bookNoun!.expectedPos, 'noun');
+  assert.equal(bookNoun!.domainLabel, 'Reading & Literature');
+
+  const watchNoun = extractContextualDisambiguation('My wrist watch stopped working');
+  assert.ok(watchNoun);
+  assert.equal(watchNoun!.word, 'watch');
+  assert.equal(watchNoun!.expectedPos, 'noun');
+  assert.equal(watchNoun!.domainLabel, 'Timepieces & Accessories');
+
+  const watchVerb = extractContextualDisambiguation('Let us watch a movie together');
+  assert.ok(watchVerb);
+  assert.equal(watchVerb!.word, 'watch');
+  assert.equal(watchVerb!.expectedPos, 'verb');
+  assert.equal(watchVerb!.domainLabel, 'Observation & Media');
+
+  const chargePower = extractContextualDisambiguation('Remember to charge battery before travel');
+  assert.ok(chargePower);
+  assert.equal(chargePower!.word, 'charge');
+  assert.equal(chargePower!.expectedPos, 'verb');
+  assert.equal(chargePower!.domainLabel, 'Science & Technology');
+
+  const chargeFee = extractContextualDisambiguation('There is an extra charge for delivery');
+  assert.ok(chargeFee);
+  assert.equal(chargeFee!.word, 'charge');
+  assert.equal(chargeFee!.domainLabel, 'Finance & Commerce');
+});
+
+test('Visual Plate SVG renderer escapes untrusted XML characters and generates safe concept plates', () => {
+  const svg = renderVisualPlateSvg({
+    word: 'ephemeral<script>alert(1)</script>',
+    motif: 'starburst',
+    caption: 'Lasting for a "short" time & fading <quickly>',
+  });
+  assert.ok(svg.includes('<svg '));
+  assert.ok(!svg.includes('<script>'));
+  assert.ok(svg.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.ok(svg.includes('&amp;'));
+
+  const items = buildConceptualVisualItems([
+    {
+      id: 'scene-1',
+      title: 'Petrichor',
+      visualConcept: 'First rain drops falling on warm earth',
+      motif: 'growth',
+      accentColor: '#5B21B6',
+      englishCaption: 'Pleasant earthy scent after rain.',
+      tamilCaption: 'மழைக்குப் பிறகு வரும் மண் வாசனை.',
+    },
+  ]);
+  assert.equal(items.length, 1);
+  assert.ok(items[0].imageUrl);
+  assert.ok(items[0].imageUrl!.startsWith('/api/visuals/plate?'));
+  assert.ok(items[0].imageUrl!.includes('word=Petrichor'));
+});
+
+test('Pronunciation dossier preserves regional UK/US/IN verified audio URLs', () => {
+  const dossier = buildPronunciationDossier({
+    word: 'ephemeral',
+    audioUrl: 'https://audio.example.com/ephemeral_us.mp3',
+    audioUrls: {
+      us: 'https://audio.example.com/ephemeral_us.mp3',
+      uk: 'https://audio.example.com/ephemeral_uk.mp3',
+      in: 'https://audio.example.com/ephemeral_in.mp3',
+    },
+  });
+  assert.equal(dossier.audioUrl, 'https://audio.example.com/ephemeral_us.mp3');
+  assert.equal(dossier.audioUrls?.us, 'https://audio.example.com/ephemeral_us.mp3');
+  assert.equal(dossier.audioUrls?.uk, 'https://audio.example.com/ephemeral_uk.mp3');
+  assert.equal(dossier.audioUrls?.in, 'https://audio.example.com/ephemeral_in.mp3');
+});
+
+test('UI source enforces unified theme tokens, zero Sparkles icons, and universal img fallbacks', () => {
+  const srcRoot = path.resolve('src');
+  const walkTsx = (dir: string): string[] => {
+    const out: string[] = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walkTsx(full));
+      else if (entry.name.endsWith('.tsx') || entry.name.endsWith('.ts')) out.push(full);
+    }
+    return out;
+  };
+
+  for (const file of walkTsx(srcRoot)) {
+    const content = fs.readFileSync(file, 'utf8');
+    assert.ok(!/\bSparkles\b/.test(content), `Found forbidden Sparkles icon reference in ${file}`);
+  }
+
+  const grammarSrc = fs.readFileSync(path.resolve('src/components/GrammarIntelligence.tsx'), 'utf8');
+  assert.ok(!grammarSrc.includes('bg-[#141933]'), 'GrammarIntelligence should use theme CSS variables, not hardcoded #141933');
+
+  const illustrationSrc = fs.readFileSync(path.resolve('src/components/dictionary/AnimeIllustration.tsx'), 'utf8');
+  assert.ok(illustrationSrc.includes('<img'), 'AnimeIllustration must always render an <img> element');
+  assert.ok(illustrationSrc.includes('/api/visuals/plate?'), 'AnimeIllustration must fallback to /api/visuals/plate');
+
+  const homeSrc = fs.readFileSync(path.resolve('src/components/HomePage.tsx'), 'utf8');
+  assert.ok(homeSrc.includes('<img'), 'HomePage must render an <img> element');
+  assert.ok(homeSrc.includes('/api/visuals/plate?'), 'HomePage must include /api/visuals/plate fallback');
+});
+

@@ -8,7 +8,6 @@ import { isSpeechSupported, playAudioOrSpeak } from '../lib/speech';
 import type { AutocompleteSuggestionItem } from '../shared/types';
 import { SearchAutocomplete } from './dictionary/SearchAutocomplete';
 import type { AppRoute } from './Footer';
-import { WordUniverseHeroSVG } from './WordIllustrationsLibrary';
 import type { LabToolId } from './WordLab';
 
 interface HomePageProps {
@@ -79,7 +78,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const [error, setError] = useState('');
-  const [plateError, setPlateError] = useState(false);
+  const [plateStage, setPlateStage] = useState<'primary' | 'server' | 'inline'>('primary');
 
   const inputRef = useRef<HTMLInputElement>(null);
   const searchFormRef = useRef<HTMLFormElement>(null);
@@ -348,19 +347,23 @@ export const HomePage: React.FC<HomePageProps> = ({
               aria-label={`Open illustrated dictionary entry for ${featuredPlate.word}`}
             >
               <div className="aspect-[4/3] w-full overflow-hidden bg-[var(--bg-subtle)]">
-                {!plateError && featuredPlate.imageUrl ? (
-                  <img
-                    src={featuredPlate.imageUrl}
-                    alt={`Visual study for ${featuredPlate.word}`}
-                    referrerPolicy="no-referrer"
-                    onError={() => setPlateError(true)}
-                    className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center p-6">
-                    <WordUniverseHeroSVG className="w-full max-w-xs h-auto" />
-                  </div>
-                )}
+                <img
+                  src={
+                    plateStage === 'primary' && featuredPlate.imageUrl
+                      ? featuredPlate.imageUrl
+                      : plateStage === 'server'
+                        ? `/api/visuals/plate?word=${encodeURIComponent(featuredPlate.word)}&caption=${encodeURIComponent(featuredPlate.caption)}`
+                        : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><rect width="800" height="600" fill="#18132E"/><circle cx="400" cy="270" r="140" fill="#6D28D9" fill-opacity="0.22"/><text x="400" y="290" text-anchor="middle" fill="#FAF7F0" font-size="52" font-family="Georgia,serif">${featuredPlate.word}</text></svg>`)}`
+                  }
+                  alt={`Visual study for ${featuredPlate.word}`}
+                  referrerPolicy="no-referrer"
+                  onError={() =>
+                    setPlateStage((prev) =>
+                      prev === 'primary' ? 'server' : prev === 'server' ? 'inline' : 'inline'
+                    )
+                  }
+                  className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]"
+                />
               </div>
               <figcaption className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 space-y-1">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)]">

@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   HelpCircle,
   RotateCcw,
-  Sparkles,
   Volume2,
   XCircle,
 } from 'lucide-react';
@@ -141,15 +140,15 @@ export const QuizEngine: React.FC<QuizEngineProps> = ({
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 shadow-xs">
+      <section className="relative overflow-hidden theme-surface-card p-6 sm:p-8 shadow-xs">
         <AnimeEnvironmentLayer environment="grammar" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--cat-grammar)] dark:text-[#C4B5FD]">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
               <HelpCircle className="h-4 w-4" />
               <span>Adaptive Assessment &amp; Practice</span>
             </div>
-            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+            <h1 className="mt-1 theme-hero-word text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
               Interactive Quiz Studio
             </h1>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -194,7 +193,7 @@ export const QuizEngine: React.FC<QuizEngineProps> = ({
             <button
               type="button"
               onClick={() => startFreshQuiz(difficulty, topicFilter)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white"
+              className="theme-control inline-flex items-center gap-1.5 bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>New Shuffled Set</span>
@@ -204,7 +203,7 @@ export const QuizEngine: React.FC<QuizEngineProps> = ({
       </section>
 
       {finished ? (
-        <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
+        <section className="theme-surface-card p-6 sm:p-8 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-[#10B981]">Quiz Completed</p>
@@ -223,7 +222,7 @@ export const QuizEngine: React.FC<QuizEngineProps> = ({
                 <button
                   type="button"
                   onClick={retryWrongQuestions}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF5A5F] px-4 py-2.5 text-xs font-bold text-white"
+                  className="theme-control inline-flex items-center gap-1.5 bg-[var(--accent-secondary)] px-4 py-2.5 text-xs font-bold text-white"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>Retry Incorrect Answers ({wrongQuestionsCount})</span>
@@ -232,9 +231,9 @@ export const QuizEngine: React.FC<QuizEngineProps> = ({
               <button
                 type="button"
                 onClick={() => startFreshQuiz(difficulty, topicFilter)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-bold text-white"
+                className="theme-control inline-flex items-center gap-1.5 bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-bold text-white"
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3.5 w-3.5" />
                 <span>Start New Quiz</span>
               </button>
             </div>
@@ -249,7 +248,7 @@ export const QuizEngine: React.FC<QuizEngineProps> = ({
                 {quizHistory.slice(0, 3).map((q) => (
                   <div
                     key={q.id}
-                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-xs"
+                    className="theme-control border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-xs"
                   >
                     <p className="font-bold text-[var(--text-primary)]">{q.topic}</p>
                     <p className="text-[var(--text-secondary)] tabular-nums">
@@ -263,9 +262,9 @@ export const QuizEngine: React.FC<QuizEngineProps> = ({
         </section>
       ) : (
         currentQuestion && (
-          <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
+          <section className="theme-surface-card p-6 sm:p-8 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+              <span className="font-bold uppercase tracking-wider text-[var(--accent-primary)] tabular-nums">
                 Question {currentIndex + 1} of {questions.length} · {currentQuestion.type.replace(/_/g, ' ')}
               </span>
               <span className="font-semibold text-[var(--text-muted)]">
@@ -273,9 +272,9 @@ export const QuizEngine: React.FC<QuizEngineProps> = ({
               </span>
             </div>
 
-            <div className="h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+            <div className="h-2 rounded-xs bg-[var(--bg-subtle)] overflow-hidden">
               <div
-                className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300"
+                className="h-full rounded-xs bg-[var(--accent-primary)] transition-all duration-300"
                 style={{ width: `${Math.round(((currentIndex + 1) / questions.length) * 100)}%` }}
               />
             </div>

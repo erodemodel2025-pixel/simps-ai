@@ -98,28 +98,28 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
 
   return (
     <div className="space-y-7">
-      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 shadow-xs">
+      <section className="relative overflow-hidden theme-surface-card p-6 sm:p-8 shadow-xs">
         <AnimeEnvironmentLayer environment="library" />
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--cat-writing)] dark:text-pink-300">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
               Reading &amp; Comprehension Studio
             </p>
-            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+            <h1 className="mt-1 theme-hero-word text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
               Reading Studio &amp; Paragraph Decoder
             </h1>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
               Practice reading comprehension at your level or break down challenging paragraphs sentence by sentence.
             </p>
           </div>
-          <div className="inline-flex rounded-xl bg-[var(--bg-subtle)] p-1 border border-[var(--border-subtle)] self-start">
+          <div className="theme-control inline-flex bg-[var(--bg-subtle)] p-1 border border-[var(--border-subtle)] self-start">
             <button
               type="button"
               onClick={() => {
                 playSoundCue('tap');
                 setTab('comprehension');
               }}
-              className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`theme-control px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 tab === 'comprehension'
                   ? 'bg-[var(--accent-primary)] text-white'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -133,7 +133,7 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
                 playSoundCue('tap');
                 setTab('decoder');
               }}
-              className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`theme-control px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 tab === 'decoder'
                   ? 'bg-[var(--accent-primary)] text-white'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -150,7 +150,7 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
         <div className="space-y-6">
           <form
             onSubmit={handleGenerateReading}
-            className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-4"
+            className="theme-surface-card p-6 space-y-4"
           >
             <div className="flex flex-wrap items-center gap-3">
               <button
@@ -260,7 +260,7 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
 
           {passageData && !readingLoading && (
             <div className="grid gap-6 lg:grid-cols-12 items-start">
-              <article className="lg:col-span-7 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
+              <article className="lg:col-span-7 theme-surface-card p-6 sm:p-8 space-y-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-[var(--text-muted)] tabular-nums">
@@ -316,7 +316,7 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
                   return (
                     <div
                       key={q.id}
-                      className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 space-y-3"
+                      className="theme-surface-card p-5 space-y-3"
                     >
                       <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                         <span className="font-semibold text-[var(--cat-speaking)]">
@@ -394,7 +394,7 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
         <div className="space-y-6">
           <form
             onSubmit={handleDecodeParagraph}
-            className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-4"
+            className="theme-surface-card p-6 space-y-4"
           >
             <label htmlFor="paragraph-decoder-input" className="block text-sm font-semibold text-[var(--text-primary)]">
               Paste a challenging English paragraph
@@ -404,13 +404,13 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
               rows={4}
               value={paragraphInput}
               onChange={(e) => setParagraphInput(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:bg-[var(--bg-elevated)] focus:outline-none"
+              className="theme-control w-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:bg-[var(--bg-elevated)] focus:outline-none"
             />
             <div className="flex justify-end">
               <button
                 type="submit"
                 disabled={decodeLoading}
-                className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-6 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition-colors"
+                className="theme-control inline-flex items-center gap-2 bg-[var(--accent-primary)] px-6 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition-colors"
               >
                 {decodeLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -438,21 +438,21 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
 
           {decoded && !decodeLoading && (
             <div className="space-y-6">
-              <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-4">
+              <section className="theme-surface-card p-6 space-y-4">
                 <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
                   Paragraph Overview
                 </h2>
                 <div className="grid gap-4 md:grid-cols-2">
-                  <div className="rounded-2xl bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
+                  <div className="theme-control bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)]">
                     <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#93C5FD]">
                       Summary
                     </p>
                     <p className="mt-1.5 text-sm text-[var(--text-primary)]">{decoded.summary}</p>
-                    <p className="mt-2 font-tamil text-xs font-medium text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                    <p className="mt-2 font-tamil text-xs font-medium text-[var(--accent-primary)]">
                       {decoded.tamilSummary}
                     </p>
                   </div>
-                  <div className="rounded-2xl bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)] space-y-2 text-xs text-[var(--text-secondary)]">
+                  <div className="theme-control bg-[var(--bg-subtle)] p-4 border border-[var(--border-subtle)] space-y-2 text-xs text-[var(--text-secondary)]">
                     <p>
                       <strong className="text-[var(--text-primary)]">Central Theme:</strong> {decoded.centralTheme}
                     </p>
@@ -474,7 +474,7 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
                 {decoded.sentences.map((s) => (
                   <article
                     key={s.index}
-                    className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-3"
+                    className="theme-surface-card p-6 space-y-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                       <span className="font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">

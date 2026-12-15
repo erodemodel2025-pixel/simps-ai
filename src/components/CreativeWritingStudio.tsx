@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Loader2, PenTool, Sparkles, Volume2 } from 'lucide-react';
+import { Loader2, PenTool, Volume2 } from 'lucide-react';
 import { assistWritingApi } from '../lib/api';
 import { playSoundCue } from '../lib/soundFeedback';
 import { isSpeechSupported, playAudioOrSpeak } from '../lib/speech';
@@ -129,15 +129,15 @@ export const CreativeWritingStudio: React.FC<CreativeWritingStudioProps> = ({ le
 
   return (
     <div className="space-y-7">
-      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 shadow-xs">
+      <section className="relative overflow-hidden theme-surface-card p-6 sm:p-8 shadow-xs">
         <AnimeEnvironmentLayer environment="writing" />
         <div className="relative z-10 space-y-5">
           <div>
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--cat-writing)] dark:text-pink-300">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
               <PenTool className="h-4 w-4" />
               <span>AI English Writing Assistant</span>
             </div>
-            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+            <h1 className="mt-1 theme-hero-word text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
               Creative &amp; Practical Writing Studio
             </h1>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -213,7 +213,7 @@ export const CreativeWritingStudio: React.FC<CreativeWritingStudioProps> = ({ le
                   type="button"
                   disabled={loading}
                   onClick={() => void handleAssist(m.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`theme-control inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     mode === m.id && result
                       ? 'bg-[var(--accent-primary)] text-white'
                       : 'border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]'
@@ -222,7 +222,7 @@ export const CreativeWritingStudio: React.FC<CreativeWritingStudioProps> = ({ le
                   {loading && mode === m.id ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <PenTool className="h-3.5 w-3.5" />
                   )}
                   <span>{m.label}</span>
                 </button>
@@ -252,9 +252,9 @@ export const CreativeWritingStudio: React.FC<CreativeWritingStudioProps> = ({ le
             <button
               type="button"
               onClick={() => void handleAssist('improve')}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white"
+              className="theme-control inline-flex items-center gap-2 bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white"
             >
-              <Sparkles className="h-4 w-4" />
+              <PenTool className="h-4 w-4" />
               <span>Improve My Draft Now</span>
             </button>
           }
@@ -263,7 +263,7 @@ export const CreativeWritingStudio: React.FC<CreativeWritingStudioProps> = ({ le
 
       {result && !loading && (
         <section className="space-y-6">
-          <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
+          <div className="theme-surface-card p-6 sm:p-8 space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 {result.toneApplied && (

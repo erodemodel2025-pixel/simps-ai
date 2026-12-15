@@ -8,7 +8,6 @@ import {
   Loader2,
   Mic,
   Search,
-  Sparkles,
   Trash2,
   Volume2,
   XCircle,
@@ -222,7 +221,7 @@ export const PronunciationTrainer: React.FC<PronunciationTrainerProps> = ({
             disabled={loading}
             className="theme-control inline-flex items-center justify-center gap-2 bg-[var(--accent-primary)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 shrink-0"
           >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             <span>{loading ? 'Analyzing...' : 'Analyze Word'}</span>
           </button>
         </form>
@@ -234,7 +233,7 @@ export const PronunciationTrainer: React.FC<PronunciationTrainerProps> = ({
               key={w}
               type="button"
               onClick={() => void loadWord(w)}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+              className="theme-control border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
             >
               {w}
             </button>

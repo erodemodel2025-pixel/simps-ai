@@ -81,16 +81,16 @@ export const SimpsLogo: React.FC<SimpsLogoProps> = ({
       <span className="inline-flex flex-col leading-none text-left">
         <span
           className={`font-display font-extrabold tracking-tight whitespace-nowrap ${textSize} ${
-            light ? 'text-white' : 'text-[#141933] dark:text-white'
+            light ? 'text-white' : 'text-[var(--text-primary)]'
           }`}
         >
           SIMPS{' '}
-          <span className="text-[#6D28D9] dark:text-[#A78BFA]">AI</span>
+          <span className="text-[var(--accent-primary)]">AI</span>
         </span>
         {showTagline && (
           <span
             className={`mt-0.5 text-[10px] font-medium tracking-wide whitespace-nowrap ${
-              light ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'
+              light ? 'text-slate-300' : 'text-[var(--text-muted)]'
             }`}
           >
             There is a word for that.

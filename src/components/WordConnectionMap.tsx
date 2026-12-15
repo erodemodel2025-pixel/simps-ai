@@ -77,14 +77,14 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 space-y-4">
+      <section className="relative overflow-hidden theme-surface-card p-6 space-y-4">
         <AnimeEnvironmentLayer environment="dictionary" />
         <div className="relative z-10 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <Network className="h-5 w-5 text-[var(--accent-primary)] dark:text-[#C4B5FD]" />
-                <h2 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
+                <Network className="h-5 w-5 text-[var(--accent-primary)]" />
+                <h2 className="theme-hero-word text-2xl font-extrabold text-[var(--text-primary)]">
                   Word Connection Explorer
                 </h2>
               </div>
@@ -98,7 +98,7 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
                   key={seed}
                   type="button"
                   onClick={() => void loadGraph(seed)}
-                  className="font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD] hover:underline"
+                  className="font-semibold text-[var(--accent-primary)] hover:underline"
                 >
                   {seed}
                 </button>
@@ -120,13 +120,13 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Map connections for a word (e.g., Happy, Create, Wander)..."
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-10 pr-4 py-2.5 text-sm text-[var(--text-primary)]"
+                className="theme-control w-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-10 pr-4 py-2.5 text-sm text-[var(--text-primary)]"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60 whitespace-nowrap shrink-0"
+              className="theme-control bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60 whitespace-nowrap shrink-0"
             >
               {loading ? 'Mapping...' : 'Map Word'}
             </button>
@@ -170,7 +170,7 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
       {graph && !loading && (
         <div className="grid gap-6 lg:grid-cols-12 items-start">
           {/* Interactive Clean Radial Map */}
-          <section className="lg:col-span-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 space-y-4">
+          <section className="lg:col-span-8 theme-surface-card p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-3">
                 {Object.entries(RELATION_COLORS).map(([key, cfg]) => (
@@ -295,7 +295,7 @@ export const WordConnectionMap: React.FC<WordConnectionMapProps> = ({
           </section>
 
           {/* Inspector Card */}
-          <aside className="lg:col-span-4 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 space-y-4">
+          <aside className="lg:col-span-4 theme-surface-card p-5 space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-xs font-semibold text-[var(--text-muted)]">Center Word</p>

@@ -212,13 +212,13 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
                     playSoundCue('tap');
                     onUpdatePrefs({ accentPreference: acc.id });
                   }}
-                  className={`rounded-xl border px-2 py-2 text-xs font-semibold flex flex-col items-center gap-1.5 transition-colors ${
+                  className={`theme-control border px-2 py-2 text-xs font-semibold flex flex-col items-center gap-1.5 transition-colors ${
                     active
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]'
                   }`}
                 >
-                  <span className="h-4 w-4 rounded-full" style={{ backgroundColor: acc.hex }} />
+                  <span className="h-4 w-4 rounded-xs" style={{ backgroundColor: acc.hex }} />
                   <span>{acc.label}</span>
                 </button>
               );
@@ -246,7 +246,7 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
                   playSoundCue('tap');
                   onUpdatePrefs({ mascotVisibility: m.id });
                 }}
-                className={`rounded-xl border py-2 text-xs font-semibold transition-colors ${
+                className={`theme-control border py-2 text-xs font-semibold transition-colors ${
                   (prefs.mascotVisibility || 'compact') === m.id
                     ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]'
@@ -275,7 +275,7 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
                 key={a.id}
                 type="button"
                 onClick={() => onUpdatePrefs({ animationIntensity: a.id })}
-                className={`rounded-xl border py-2 text-xs font-semibold transition-colors ${
+                className={`theme-control border py-2 text-xs font-semibold transition-colors ${
                   (prefs.animationIntensity || 'rich') === a.id
                     ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]'
@@ -304,7 +304,7 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
                 key={f.id}
                 type="button"
                 onClick={() => onUpdatePrefs({ fontScale: f.id })}
-                className={`rounded-xl border py-2 text-xs font-semibold transition-colors ${
+                className={`theme-control border py-2 text-xs font-semibold transition-colors ${
                   (prefs.fontScale || 'standard') === f.id
                     ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]'
@@ -331,7 +331,7 @@ export const PersonalizationDrawer: React.FC<PersonalizationDrawerProps> = ({
               type="button"
               onClick={() => onUpdatePrefs({ soundEnabled: !prefs.soundEnabled })}
               aria-pressed={Boolean(prefs.soundEnabled)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border ${
+              className={`theme-control inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold border ${
                 prefs.soundEnabled
                   ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]'

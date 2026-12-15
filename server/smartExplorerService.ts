@@ -319,6 +319,7 @@ async function resolveStageADossier(
     ipa: full.ipa || curated?.ipa || fb?.ipa,
     phonetic: full.phonetic || curated?.phonetic || fb?.phonetic,
     audioUrl: full.audioUrl,
+    audioUrls: full.audioUrls,
   });
   const pronunciationMs = Date.now() - tPronStart;
 
@@ -1301,11 +1302,13 @@ export async function runStageBEnrichment(
 
   if (enrichedDraft) {
     enrichedDraft.moreToKnow = moreToKnow;
+    const finalizedDraft = finalizeAndAuditDossier(enrichedDraft);
     setCachedVocabularyDossier({
       word: clean,
-      dossier: finalizeAndAuditDossier(enrichedDraft),
+      dossier: finalizedDraft,
       enrichmentComplete: true,
     });
+    persistExplorationToDictionaryDb(finalizedDraft);
   }
 
   const enrichmentMs = Date.now() - startedAt;
@@ -1360,6 +1363,7 @@ export async function runStageBVisuals(options: {
       dossier: updatedDossier,
       enrichmentComplete: cachedEntry.enrichmentComplete,
     });
+    persistExplorationToDictionaryDb(updatedDossier);
   }
 
   return result;

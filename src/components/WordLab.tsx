@@ -162,13 +162,13 @@ export const WordLab: React.FC<WordLabProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 sm:p-5 space-y-4">
+      <div className="theme-surface-card p-4 sm:p-5 space-y-4">
         {/* Top Row: 3 Category-Coded Studio Groups + Level Selector */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-[var(--border-subtle)] pb-4">
           <div
             role="tablist"
             aria-label="Word Lab workspaces"
-            className="flex flex-wrap gap-1.5 p-1 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+            className="theme-control flex flex-wrap gap-1.5 p-1 bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
           >
             {LAB_GROUPS.map((group) => {
               const selected = group.id === activeGroup.id;
@@ -180,7 +180,7 @@ export const WordLab: React.FC<WordLabProps> = ({
                   type="button"
                   onClick={() => handleSelect(group.tools[0].id)}
                   style={selected ? { backgroundColor: group.accentColor } : undefined}
-                  className={`rounded-xl px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`theme-control px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
                     selected
                       ? 'text-white'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -203,7 +203,7 @@ export const WordLab: React.FC<WordLabProps> = ({
               id="lab-level-select"
               value={level}
               onChange={(e) => onLevelChange(e.target.value as StudentLevel)}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
+              className="theme-control border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
             >
               <option value="beginner">Beginner</option>
               <option value="elementary">Elementary</option>
@@ -223,9 +223,9 @@ export const WordLab: React.FC<WordLabProps> = ({
                 key={tool.id}
                 type="button"
                 onClick={() => handleSelect(tool.id)}
-                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`theme-control px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   active
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] dark:text-[#C4B5FD]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -240,7 +240,7 @@ export const WordLab: React.FC<WordLabProps> = ({
                 playSoundCue('navigate');
                 onOpenReverse();
               }}
-              className="rounded-xl px-3.5 py-1.5 text-xs font-semibold text-[#FF5A5F] hover:bg-[#FF5A5F]/10 transition-colors whitespace-nowrap shrink-0"
+              className="theme-control px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-soft)] transition-colors whitespace-nowrap shrink-0"
             >
               Reverse Dictionary →
             </button>

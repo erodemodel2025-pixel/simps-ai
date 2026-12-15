@@ -576,30 +576,39 @@ export function buildConceptualVisualItems(
   scenes: VisualSceneConcept[],
   offset = 0
 ): VisualImageItem[] {
-  return (scenes || []).map((scene, idx) => ({
-    id: `concept-${offset}-${idx}-${scene.id || idx}`,
-    title: scene.title,
-    attribution: 'SIMPS AI Illustrated Concept Studio',
-    license: 'Original Educational Vector Art',
-    provider: 'SIMPS AI Concept Studio' as ImageProviderName,
-    concept: scene.visualConcept,
-    englishCaption: scene.englishCaption,
-    tamilCaption: scene.tamilCaption,
-    kind: 'conceptual',
-    motif: scene.motif,
-    accentColor: scene.accentColor,
-    verification: {
-      target_word: scene.title,
-      intended_meaning: scene.englishCaption,
-      visual_description: scene.visualConcept,
-      detected_objects: [scene.motif],
-      semantic_match: true,
-      directness_of_match: 'metaphorical',
-      misleading_content: false,
-      decision: 'APPROVE',
-      verifiedBy: 'curated-svg',
-    },
-  }));
+  return (scenes || []).map((scene, idx) => {
+    const query = new URLSearchParams({
+      word: (scene.title || 'word').slice(0, 48),
+      motif: (scene.motif || 'idea').slice(0, 32),
+      accent: (scene.accentColor || '#5B21B6').slice(0, 12),
+      caption: (scene.englishCaption || scene.visualConcept || '').slice(0, 96),
+    });
+    return {
+      id: `concept-${offset}-${idx}-${scene.id || idx}`,
+      title: scene.title,
+      imageUrl: `/api/visuals/plate?${query.toString()}`,
+      attribution: 'SIMPS AI Illustrated Concept Studio',
+      license: 'Original Educational Vector Art',
+      provider: 'SIMPS AI Concept Studio' as ImageProviderName,
+      concept: scene.visualConcept,
+      englishCaption: scene.englishCaption,
+      tamilCaption: scene.tamilCaption,
+      kind: 'conceptual',
+      motif: scene.motif,
+      accentColor: scene.accentColor,
+      verification: {
+        target_word: scene.title,
+        intended_meaning: scene.englishCaption,
+        visual_description: scene.visualConcept,
+        detected_objects: [scene.motif],
+        semantic_match: true,
+        directness_of_match: 'metaphorical',
+        misleading_content: false,
+        decision: 'APPROVE',
+        verifiedBy: 'curated-svg',
+      },
+    };
+  });
 }
 
 export function getImageProvidersStatus(): {

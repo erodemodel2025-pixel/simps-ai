@@ -211,15 +211,15 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       {/* Header & Input Stage */}
-      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 shadow-xs">
+      <section className="relative overflow-hidden theme-surface-card p-6 sm:p-8 shadow-xs">
         <AnimeEnvironmentLayer environment="dictionary" />
         <div className="relative z-10 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#FF5A5F]">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
                 Meaning-to-Word Finder
               </p>
-              <h1 className="mt-1 font-display text-3xl sm:text-4xl font-extrabold text-[var(--text-primary)]">
+              <h1 className="mt-1 theme-hero-word text-3xl sm:text-4xl font-extrabold text-[var(--text-primary)]">
                 Reverse Dictionary
               </h1>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -242,7 +242,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
                     playSoundCue('tap');
                     setActiveTab(t.id);
                   }}
-                  className={`whitespace-nowrap shrink-0 rounded-xl px-3.5 py-2 transition-colors ${
+                  className={`theme-control whitespace-nowrap shrink-0 px-3.5 py-2 transition-colors ${
                     activeTab === t.id
                       ? 'bg-[var(--accent-primary)] text-white'
                       : 'border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]'
@@ -386,9 +386,9 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
 
       {/* CLEAN EDITORIAL RESULT CARD */}
       {activeTab === 'find' && result && !loading && (
-        <article className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 shadow-xs space-y-6">
+        <article className="theme-surface-card p-6 sm:p-8 shadow-xs space-y-6">
           {fallbackNotice && (
-            <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-2.5 text-xs text-[var(--text-primary)]">
+            <p className="theme-control border border-amber-400/40 bg-amber-500/10 px-4 py-2.5 text-xs text-[var(--text-primary)]">
               {fallbackNotice}
             </p>
           )}
@@ -396,14 +396,14 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
             <div>
               <p className="text-xs font-medium text-[var(--text-muted)]">
-                <span className="font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                <span className="font-semibold text-[var(--accent-primary)]">
                   Best Word Match
                 </span>{' '}
                 · <span className="capitalize">{result.partOfSpeech}</span>
                 {result.detectedLanguage ? ` · Input: ${result.detectedLanguage}` : ''}
               </p>
 
-              <h2 className="mt-2 font-editorial text-4xl sm:text-5xl font-bold text-[var(--text-primary)]">
+              <h2 className="mt-2 theme-hero-word text-4xl sm:text-5xl font-bold text-[var(--text-primary)]">
                 {result.bestMatch}
               </h2>
               {(result.phonetic || result.ipa) && (
@@ -417,7 +417,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
               type="button"
               onClick={() => void playAudioOrSpeak(result.bestMatch, undefined, { rate: 'normal' })}
               disabled={!isSpeechSupported()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-bold text-white hover:opacity-95 self-start disabled:opacity-50"
+              className="theme-audio-btn inline-flex items-center gap-1.5 bg-[var(--accent-primary)] px-4 py-2 text-xs font-bold text-white hover:opacity-95 self-start disabled:opacity-50"
             >
               <Volume2 className="h-4 w-4" />
               <span>Hear Pronunciation</span>
@@ -544,7 +544,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
 
       {/* TAB 2: SAVED CLUES NOTEBOOK */}
       {activeTab === 'notebook' && (
-        <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
+        <section className="theme-surface-card p-6 sm:p-8 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
@@ -564,7 +564,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
                 value={notebookFilter}
                 onChange={(e) => setNotebookFilter(e.target.value)}
                 placeholder="Filter saved clues..."
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-9 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                className="theme-control w-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] pl-9 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               />
             </div>
           </div>
@@ -591,7 +591,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
                       >
                         {rec.word}
                       </button>
-                      <span className="font-tamil text-xs font-medium text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                      <span className="font-tamil text-xs font-medium text-[var(--accent-primary)]">
                         {rec.tamilMeaning}
                       </span>
                       <span className="text-xs text-[var(--text-muted)] tabular-nums">{rec.date}</span>
@@ -605,7 +605,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
                     <button
                       type="button"
                       onClick={() => onExploreWord(rec.word)}
-                      className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                      className="theme-control border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
                     >
                       Explore
                     </button>
@@ -613,7 +613,7 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
                       type="button"
                       onClick={() => onDeleteRecord(rec.id)}
                       aria-label={`Delete clue note for ${rec.word}`}
-                      className="rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:text-rose-500"
+                      className="theme-control border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:text-rose-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -627,10 +627,10 @@ export const ReverseDictionary: React.FC<ReverseDictionaryProps> = ({
 
       {/* TAB 3: CLUE STUDIES */}
       {activeTab === 'detective' && (
-        <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8 space-y-5">
+        <section className="theme-surface-card p-6 sm:p-8 space-y-5">
           <div>
-            <p className="text-xs font-semibold text-[#FF5A5F]">{study.code}</p>
-            <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+            <p className="text-xs font-semibold text-[var(--accent-primary)]">{study.code}</p>
+            <h2 className="mt-1 theme-hero-word text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
               Reverse Clue Studies
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">

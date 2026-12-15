@@ -12,13 +12,13 @@ interface AboutPageProps {
 export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <section className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-10 space-y-4">
+      <section className="relative overflow-hidden theme-surface-card p-6 sm:p-10 space-y-4">
         <AnimeEnvironmentLayer environment="discover" />
         <div className="relative z-10 space-y-4">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-3">
               <SimpsLogo size="md" showTagline />
-              <h1 className="font-display text-3xl font-extrabold text-[var(--text-primary)]">
+              <h1 className="theme-hero-word text-3xl font-extrabold text-[var(--text-primary)]">
                 About SIMPS AI
               </h1>
             </div>
@@ -33,20 +33,20 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
             designed to help students improve vocabulary, grammar, reading comprehension, sentence
             formation, and creative writing through visual clarity.
           </p>
-          <p className="font-editorial italic text-lg font-semibold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+          <p className="font-editorial italic text-lg font-semibold text-[var(--accent-primary)]">
             &ldquo;There is a word for that.&rdquo; — Words worth discovering.
           </p>
         </div>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6">
+        <div className="theme-surface-card p-6">
           <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">Vision</h2>
           <p className="mt-2 text-sm text-[var(--text-secondary)] leading-relaxed">
             &ldquo;To make English learning easier, smarter and more accessible for every student.&rdquo;
           </p>
         </div>
-        <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6">
+        <div className="theme-surface-card p-6">
           <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">Mission</h2>
           <p className="mt-2 text-sm text-[var(--text-secondary)] leading-relaxed">
             &ldquo;Helping students understand English, develop confidence and express their ideas
@@ -55,13 +55,13 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      <section className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 sm:p-8">
+      <section className="theme-surface-card p-6 sm:p-8">
         <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#141933] text-[#FFB703]">
+          <div className="theme-control flex h-14 w-14 shrink-0 items-center justify-center bg-[var(--accent-primary)] text-white">
             <User className="h-7 w-7" />
           </div>
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+            <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
               Founder &amp; Developer
             </p>
             <h2 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
@@ -79,7 +79,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('explore')}
-            className="rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white hover:opacity-95"
+            className="theme-control bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white hover:opacity-95"
           >
             Open Word Explorer
           </button>

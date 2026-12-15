@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import { BookOpen, ExternalLink, X } from 'lucide-react';
 import type { VisualImageItem } from '../shared/types';
-import { WordConceptIllustrationSVG, resolveConceptTopic } from './WordIllustrationsLibrary';
+import { resolveConceptTopic } from './WordIllustrationsLibrary';
+import { buildClientConceptPlateDataUrl } from './dictionary/AnimeIllustration';
 
 interface ImageGalleryModalProps {
   item: VisualImageItem | null;
@@ -24,8 +25,11 @@ export const ImageGalleryModal: React.FC<ImageGalleryModalProps> = ({
   }, [item, onClose]);
 
   if (!item) return null;
-  const showImage = Boolean(item.imageUrl) && !failed;
   const topic = resolveConceptTopic(item.concept || item.title, item.englishCaption);
+  const resolvedSrc =
+    item.imageUrl && !failed
+      ? item.imageUrl
+      : buildClientConceptPlateDataUrl(item.title, topic, item.englishCaption);
 
   return (
     <div
@@ -70,18 +74,12 @@ export const ImageGalleryModal: React.FC<ImageGalleryModalProps> = ({
         </div>
 
         <div className="bg-[var(--bg-subtle)] flex items-center justify-center max-h-[65vh] overflow-hidden">
-          {showImage ? (
-            <img
-              src={item.imageUrl}
-              alt={item.englishCaption || item.title}
-              referrerPolicy="no-referrer"
-              className="max-h-[60vh] w-auto object-contain"
-            />
-          ) : (
-            <div className="w-full p-6 flex items-center justify-center">
-              <WordConceptIllustrationSVG topic={topic} className="w-full max-w-sm h-auto" />
-            </div>
-          )}
+          <img
+            src={resolvedSrc}
+            alt={item.englishCaption || item.title}
+            referrerPolicy="no-referrer"
+            className="max-h-[60vh] w-auto object-contain"
+          />
         </div>
 
         <div className="p-5 space-y-2 text-xs">
