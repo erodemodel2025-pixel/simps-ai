@@ -1,12 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   GitCompare,
   Loader2,
+  Mic,
+  MicOff,
   RefreshCw,
   Search,
+  Volume2,
   X,
 } from 'lucide-react';
 import {
@@ -17,6 +21,7 @@ import {
   generateConceptImageApi,
   moreImagesApi,
   moreSentencesApi,
+  reportVisualFeedbackApi,
   smartExploreSearchApi,
   wordAssistantApi,
 } from '../lib/api';
@@ -40,6 +45,7 @@ import type {
   SmartSearchResult,
   StudentLevel,
   VisualAgentState,
+  VisualDebugReport,
   VisualGenerationStyle,
   VisualImageItem,
   WordAssistantResponse,
@@ -84,9 +90,9 @@ export interface WordExplorerProps {
 const STARTER_SEARCHES = [
   'Resilient',
   'I walked along the river bank',
-  'She runs a busy café',
-  'Ephemeral',
-  'Someone who loves books',
+  'Break the ice',
+  'I feel nervous',
+  'He go to school yesterday',
   'Happy vs joyful',
 ];
 
@@ -144,14 +150,20 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
   const [visualLoading, setVisualLoading] = useState(false);
   const [moreImagesLoading, setMoreImagesLoading] = useState(false);
   const [visualNotice, setVisualNotice] = useState('');
+  const [visualDebugReport, setVisualDebugReport] = useState<VisualDebugReport | null>(null);
   const [inspectedImage, setInspectedImage] = useState<VisualImageItem | null>(null);
   const [moreImagesOffset, setMoreImagesOffset] = useState(0);
+
+  // Voice Search (Web Speech API)
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState('');
 
   const lastAutoQueryRef = useRef<string>('');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchAnchorRef = useRef<HTMLFormElement>(null);
   const autocompleteAbortRef = useRef<AbortController | null>(null);
   const activeControllerRef = useRef<AbortController | null>(null);
+  const recognitionRef = useRef<{ stop?: () => void; abort?: () => void } | null>(null);
   const requestSeqRef = useRef<number>(0);
 
   useEffect(() => {
@@ -170,24 +182,30 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       activeControllerRef.current?.abort();
       autocompleteAbortRef.current?.abort();
+      recognitionRef.current?.abort?.();
     };
   }, []);
 
   const runStageBVisuals = (
     data: SmartSearchResult,
     controller: AbortController,
-    seq: number
+    seq: number,
+    options?: { forceRefresh?: boolean }
   ) => {
     const pw = data.primaryWord;
     if (!pw) return;
 
     const targetWord = pw.correctSpelling || pw.word;
+    const contextKey = pw.contextualMatchReason || data.query || targetWord;
     const seededVerified = (pw.images || []).filter(
       (img) => img.imageUrl && img.verification?.verifiedBy !== 'curated-anime'
     );
-    setVerifiedPhotos(seededVerified);
+    setVerifiedPhotos(options?.forceRefresh ? [] : seededVerified);
+    setVisualDebugReport(null);
     setVisualAgentState('searching');
-    setVisualNotice('');
+    if (!options?.forceRefresh) {
+      setVisualNotice('');
+    }
 
     void fetchWordVisualsApi(
       {
@@ -200,6 +218,8 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
           ...(pw.synonyms || []).slice(0, 2).map((s) => s.word),
         ].filter(Boolean),
         allowAiGeneration: false,
+        contextKey,
+        forceRefresh: options?.forceRefresh,
       },
       controller.signal
     )
@@ -208,20 +228,16 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
         const cleanPhotos = (vis.images || []).filter(
           (img) => img.imageUrl && img.verification?.verifiedBy !== 'curated-anime'
         );
-        if (cleanPhotos.length > 0) {
-          setVerifiedPhotos(cleanPhotos);
-        }
+        const mergedPhotos = [...cleanPhotos];
         if (vis.heroImage?.imageUrl) {
           if (vis.heroImage.isAiGenerated) {
             setGeneratedVisual(vis.heroImage);
-          } else {
-            setVerifiedPhotos((prev) =>
-              prev.some((p) => p.imageUrl === vis.heroImage?.imageUrl)
-                ? prev
-                : [vis.heroImage!, ...prev]
-            );
+          } else if (!mergedPhotos.some((p) => p.imageUrl === vis.heroImage?.imageUrl)) {
+            mergedPhotos.unshift(vis.heroImage);
           }
         }
+        setVerifiedPhotos(mergedPhotos);
+        setVisualDebugReport(vis.debugReport || null);
         setVisualAgentState(vis.status || 'ready');
       })
       .catch(() => {
@@ -307,6 +323,9 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
     const seq = requestSeqRef.current;
 
     stopSpeaking();
+    recognitionRef.current?.abort?.();
+    setListening(false);
+    setVoiceNote('');
     setQuery(clean);
     setShowSuggestions(false);
     setActiveSuggestionIndex(-1);
@@ -327,6 +346,7 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
     setGeneratedVisual(null);
     setFailedImageUrls(new Set());
     setVisualNotice('');
+    setVisualDebugReport(null);
     setVisualAgentState('ready');
     setMoreImagesOffset(0);
 
@@ -607,10 +627,112 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
     });
   };
 
+  const handleRetryVisuals = () => {
+    if (!result?.primaryWord) return;
+    const controller = activeControllerRef.current || new AbortController();
+    activeControllerRef.current = controller;
+    setFailedImageUrls(new Set());
+    setGeneratedVisual(null);
+    setVisualNotice('Refreshing visual references for this meaning...');
+    runStageBVisuals(result, controller, requestSeqRef.current, { forceRefresh: true });
+  };
+
+  const handleReportVisual = async (item: VisualImageItem, reason: string) => {
+    if (!primaryWord || !result) return;
+    if (item.imageUrl) {
+      handleImageError(item.imageUrl);
+    }
+    try {
+      const res = await reportVisualFeedbackApi({
+        word: displayWord,
+        senseKey: visualDebugReport?.senseHash || primaryWord.contextualMatchReason,
+        imageUrl: item.imageUrl,
+        provider: item.provider,
+        reason,
+      });
+      setVisualNotice(res.message || 'Feedback saved — refreshing visual.');
+    } catch {
+      setVisualNotice('Visual mismatch noted locally — refreshing visual.');
+    }
+    const controller = activeControllerRef.current || new AbortController();
+    activeControllerRef.current = controller;
+    setGeneratedVisual(null);
+    runStageBVisuals(result, controller, requestSeqRef.current, { forceRefresh: true });
+  };
+
+  const handleVoiceSearch = () => {
+    if (listening) {
+      recognitionRef.current?.stop?.();
+      setListening(false);
+      return;
+    }
+
+    type SpeechRecognitionCtor = new () => {
+      lang: string;
+      interimResults: boolean;
+      maxAlternatives: number;
+      onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onerror: ((e: { error?: string }) => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+      abort: () => void;
+    };
+
+    const win = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      setVoiceNote('Voice search requires Chrome, Edge, or Safari microphone speech support.');
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRec();
+      recognition.lang = speechAccent || 'en-US';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognitionRef.current = recognition;
+      setVoiceNote('Listening... speak any English word or phrase.');
+      setListening(true);
+
+      recognition.onresult = (event) => {
+        const spoken = event.results?.[0]?.[0]?.transcript?.trim() || '';
+        setListening(false);
+        setVoiceNote('');
+        if (spoken) {
+          setQuery(spoken);
+          void runSmartSearch(spoken);
+        }
+      };
+
+      recognition.onerror = (event) => {
+        setListening(false);
+        if (event.error === 'not-allowed') {
+          setVoiceNote('Microphone access was declined. Enable mic permission to use voice search.');
+        } else {
+          setVoiceNote('Could not capture voice clearly. Please try speaking again.');
+        }
+      };
+
+      recognition.onend = () => {
+        setListening(false);
+      };
+
+      recognition.start();
+    } catch {
+      setListening(false);
+      setVoiceNote('Voice input is unavailable right now.');
+    }
+  };
+
   const combinedExamples = [...(primaryWord?.examples || []), ...extraExamples];
   const moreToKnowInsight = primaryWord?.moreToKnow?.visible ? primaryWord.moreToKnow : null;
   const heroTopic = primaryWord
-    ? resolveConceptTopic(displayWord, primaryWord.englishMeaning)
+    ? primaryWord.visualPlan?.svgTopic || resolveConceptTopic(displayWord, primaryWord.englishMeaning)
     : 'abstract';
 
   const errorHeadline =
@@ -706,10 +828,23 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
                     <X className="h-4 w-4" />
                   </button>
                 ) : (
-                  <kbd className="hidden sm:inline-flex mr-2 items-center border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)] shrink-0">
+                  <kbd className="hidden sm:inline-flex mr-1.5 items-center border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)] shrink-0">
                     /
                   </kbd>
                 )}
+                <button
+                  type="button"
+                  onClick={handleVoiceSearch}
+                  aria-label={listening ? 'Stop voice search' : 'Search by voice'}
+                  title={listening ? 'Stop listening' : 'Voice search'}
+                  className={`mr-1 theme-control p-1.5 shrink-0 transition-colors ${
+                    listening
+                      ? 'bg-rose-600 text-white'
+                      : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-primary)]'
+                  }`}
+                >
+                  {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
               </div>
 
               <button
@@ -725,6 +860,10 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
                 <span>{loading ? 'Searching...' : 'Look Up'}</span>
               </button>
             </form>
+
+            {voiceNote && (
+              <p className="mt-2 text-xs text-[var(--accent-primary)] font-medium">{voiceNote}</p>
+            )}
 
             <SearchAutocomplete
               anchorRef={searchAnchorRef}
@@ -798,7 +937,7 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
       )}
 
       {/* Spelling Suggestion Only */}
-      {result && !loading && !primaryWord && !result.comparison && (
+      {result && !loading && !primaryWord && !result.comparison && !result.grammarCorrection && (
         <section className="theme-surface-card p-6 sm:p-8 space-y-5">
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <CloudThinkerSVG className="w-16 h-16 shrink-0" />
@@ -912,6 +1051,164 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
         </section>
       )}
 
+      {/* Grammar Correction Mode Result (Auto-Routed from Search Bar) */}
+      {result && !loading && result.grammarCorrection && (
+        <section className="theme-surface-card p-6 sm:p-8 space-y-6">
+          <div className="border-b border-[var(--border-subtle)] pb-4 flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)]">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>Grammar Check &amp; Correction</span>
+              </p>
+              <h2 className="theme-hero-word text-2xl sm:text-3xl text-[var(--text-primary)]">
+                {result.grammarCorrection.corrected}
+              </h2>
+              <p className="text-xs text-[var(--text-muted)] line-through">
+                {result.grammarCorrection.original}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                void playAudioOrSpeak(result.grammarCorrection!.corrected, undefined, {
+                  accent: speechAccent,
+                })
+              }
+              aria-label="Listen to corrected sentence"
+              className="theme-control inline-flex items-center gap-1.5 bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-bold text-white hover:opacity-92 shrink-0"
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              <span>Listen</span>
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-sm text-[var(--text-primary)] leading-relaxed max-w-[65ch]">
+              {result.grammarCorrection.overallSummary}
+            </p>
+            {result.grammarCorrection.overallTamilExplanation && (
+              <p className="font-tamil text-sm font-medium text-[var(--accent-primary)] leading-relaxed">
+                {result.grammarCorrection.overallTamilExplanation}
+              </p>
+            )}
+          </div>
+
+          {result.grammarCorrection.errors.length > 0 && (
+            <div className="grid gap-3 md:grid-cols-2">
+              {result.grammarCorrection.errors.map((errItem, idx) => (
+                <article
+                  key={`${errItem.category}-${idx}`}
+                  className="theme-control border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold uppercase tracking-wider text-[var(--accent-primary)]">
+                      {errItem.category}
+                    </span>
+                    <span className="font-mono text-[var(--text-secondary)]">
+                      <span className="line-through text-rose-600 dark:text-rose-400">
+                        {errItem.originalSegment}
+                      </span>{' '}
+                      →{' '}
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                        {errItem.correctedSegment}
+                      </span>
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium text-[var(--text-primary)]">
+                    {errItem.englishExplanation}
+                  </p>
+                  <p className="font-tamil text-xs text-[var(--accent-primary)]">
+                    {errItem.tamilExplanation}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Phrase & Expression Alternatives Card */}
+      {result && !loading && result.phraseAlternatives && (
+        <section className="theme-surface-card p-6 sm:p-8 space-y-5">
+          <div className="border-b border-[var(--border-subtle)] pb-4 flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
+                Natural Expression Upgrades
+              </p>
+              <h2 className="theme-hero-word text-2xl sm:text-3xl text-[var(--text-primary)]">
+                {result.phraseAlternatives.rewrittenSentence || result.query}
+              </h2>
+              <p className="text-sm text-[var(--text-secondary)] max-w-[65ch]">
+                {result.phraseAlternatives.summary}
+              </p>
+              {result.phraseAlternatives.tamilSummary && (
+                <p className="font-tamil text-sm font-medium text-[var(--accent-primary)]">
+                  {result.phraseAlternatives.tamilSummary}
+                </p>
+              )}
+            </div>
+            {result.phraseAlternatives.rewrittenSentence && (
+              <button
+                type="button"
+                onClick={() =>
+                  void playAudioOrSpeak(result.phraseAlternatives!.rewrittenSentence!, undefined, {
+                    accent: speechAccent,
+                  })
+                }
+                aria-label="Listen to natural upgraded sentence"
+                className="theme-control inline-flex items-center gap-1.5 bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-bold text-white hover:opacity-92 shrink-0"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                <span>Listen</span>
+              </button>
+            )}
+          </div>
+
+          {result.phraseAlternatives.alternatives && result.phraseAlternatives.alternatives.length > 0 && (
+            <div className="grid gap-3 md:grid-cols-2">
+              {result.phraseAlternatives.alternatives.map((alt) => (
+                <article
+                  key={alt.word}
+                  className="theme-control border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => void runSmartSearch(alt.word)}
+                        className="font-display text-lg font-bold text-[var(--text-primary)] hover:text-[var(--accent-primary)] transition-colors text-left"
+                      >
+                        {alt.word}
+                      </button>
+                      <p className="text-[11px] font-semibold text-[var(--text-muted)]">
+                        {alt.tone} · {alt.intensity}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void playAudioOrSpeak(alt.example || alt.word, undefined, {
+                          accent: speechAccent,
+                        })
+                      }
+                      aria-label={`Pronounce ${alt.word}`}
+                      className="theme-control border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-muted)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] shrink-0"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <p className="font-tamil text-xs font-semibold text-[var(--accent-primary)]">
+                    {alt.tamilMeaning}
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)]">{alt.whenToUse}</p>
+                  <p className="text-xs italic text-[var(--text-muted)]">&ldquo;{alt.example}&rdquo;</p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* HERO DICTIONARY RESULT — ASYMMETRIC FOLIO WITH VISIBLE VISUAL PLATE */}
       {result && !loading && primaryWord && (
         <article className="space-y-6">
@@ -1017,10 +1314,13 @@ export const WordExplorer: React.FC<WordExplorerProps> = ({
                 visualLoading={visualLoading}
                 moreImagesLoading={moreImagesLoading}
                 visualNotice={visualNotice}
+                debugReport={visualDebugReport}
                 onImageError={handleImageError}
                 onInspectImage={setInspectedImage}
                 onGenerateVisual={(regen, style) => void handleGenerateCustomVisual(regen, style)}
                 onLoadMorePhotos={() => void handleLoadMorePhotos()}
+                onRetryImage={handleRetryVisuals}
+                onReportImage={handleReportVisual}
               />
             </aside>
           </div>

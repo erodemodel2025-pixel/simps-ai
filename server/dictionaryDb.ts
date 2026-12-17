@@ -208,7 +208,229 @@ export class DictionaryDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_morphology_headword ON morphology(headword_id, element_type);
+
+      CREATE TABLE IF NOT EXISTS daily_words (
+        date_key TEXT PRIMARY KEY,
+        word TEXT NOT NULL,
+        lower_word TEXT NOT NULL,
+        part_of_speech TEXT NOT NULL,
+        phonetic TEXT DEFAULT '',
+        ipa TEXT DEFAULT '',
+        meaning TEXT NOT NULL,
+        tamil_meaning TEXT NOT NULL,
+        example_sentence TEXT NOT NULL,
+        example_tamil TEXT DEFAULT '',
+        synonyms_json TEXT DEFAULT '[]',
+        antonyms_json TEXT DEFAULT '[]',
+        visual_url TEXT DEFAULT '',
+        visual_caption TEXT DEFAULT '',
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_daily_words_lower ON daily_words(lower_word);
+      CREATE INDEX IF NOT EXISTS idx_daily_words_created ON daily_words(created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS visual_feedback (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        word TEXT NOT NULL,
+        lower_word TEXT NOT NULL,
+        sense_key TEXT DEFAULT '',
+        image_url TEXT DEFAULT '',
+        provider TEXT DEFAULT '',
+        reason TEXT NOT NULL,
+        reported_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_visual_feedback_word ON visual_feedback(lower_word, reported_at DESC);
     `);
+
+    // Migrate legacy daily_words tables that had UNIQUE(lower_word) blocking multi-cycle rollover
+    const tableRow = this.db
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'daily_words'")
+      .get() as { sql?: string } | undefined;
+    if (tableRow?.sql && /lower_word\s+TEXT\s+NOT\s+NULL\s+UNIQUE/i.test(tableRow.sql)) {
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE daily_words_migrated (
+          date_key TEXT PRIMARY KEY,
+          word TEXT NOT NULL,
+          lower_word TEXT NOT NULL,
+          part_of_speech TEXT NOT NULL,
+          phonetic TEXT DEFAULT '',
+          ipa TEXT DEFAULT '',
+          meaning TEXT NOT NULL,
+          tamil_meaning TEXT NOT NULL,
+          example_sentence TEXT NOT NULL,
+          example_tamil TEXT DEFAULT '',
+          synonyms_json TEXT DEFAULT '[]',
+          antonyms_json TEXT DEFAULT '[]',
+          visual_url TEXT DEFAULT '',
+          visual_caption TEXT DEFAULT '',
+          created_at INTEGER NOT NULL
+        );
+        INSERT INTO daily_words_migrated SELECT * FROM daily_words;
+        DROP TABLE daily_words;
+        ALTER TABLE daily_words_migrated RENAME TO daily_words;
+        CREATE INDEX IF NOT EXISTS idx_daily_words_lower ON daily_words(lower_word);
+        CREATE INDEX IF NOT EXISTS idx_daily_words_created ON daily_words(created_at DESC);
+        COMMIT;
+      `);
+    }
+  }
+
+  public hasHeadword(word: string): boolean {
+    const clean = word.trim().toLowerCase();
+    if (!clean) return false;
+    const row = this.db
+      .prepare('SELECT 1 FROM headwords WHERE lower_word = ? LIMIT 1')
+      .get(clean);
+    return Boolean(row);
+  }
+
+  public getDailyWordByDate(dateKey: string): {
+    dateKey: string;
+    word: string;
+    partOfSpeech: string;
+    phonetic: string;
+    ipa: string;
+    meaning: string;
+    tamilMeaning: string;
+    exampleSentence: string;
+    exampleTamil: string;
+    synonyms: string[];
+    antonyms: string[];
+    visualUrl: string;
+    visualCaption: string;
+    createdAt: number;
+  } | null {
+    const row = this.db
+      .prepare('SELECT * FROM daily_words WHERE date_key = ? LIMIT 1')
+      .get(dateKey) as Record<string, unknown> | undefined;
+    if (!row) return null;
+    return {
+      dateKey: String(row.date_key),
+      word: String(row.word),
+      partOfSpeech: String(row.part_of_speech),
+      phonetic: String(row.phonetic || ''),
+      ipa: String(row.ipa || ''),
+      meaning: String(row.meaning),
+      tamilMeaning: String(row.tamil_meaning),
+      exampleSentence: String(row.example_sentence),
+      exampleTamil: String(row.example_tamil || ''),
+      synonyms: JSON.parse(String(row.synonyms_json || '[]')) as string[],
+      antonyms: JSON.parse(String(row.antonyms_json || '[]')) as string[],
+      visualUrl: String(row.visual_url || ''),
+      visualCaption: String(row.visual_caption || ''),
+      createdAt: Number(row.created_at || Date.now()),
+    };
+  }
+
+  public getUsedDailyWordsSet(): Set<string> {
+    const rows = this.db
+      .prepare('SELECT lower_word FROM daily_words')
+      .all() as { lower_word: string }[];
+    return new Set(rows.map((r) => r.lower_word));
+  }
+
+  public insertDailyWord(record: {
+    dateKey: string;
+    word: string;
+    partOfSpeech: string;
+    phonetic?: string;
+    ipa?: string;
+    meaning: string;
+    tamilMeaning: string;
+    exampleSentence: string;
+    exampleTamil?: string;
+    synonyms?: string[];
+    antonyms?: string[];
+    visualUrl?: string;
+    visualCaption?: string;
+  }): void {
+    this.db
+      .prepare(`
+        INSERT OR IGNORE INTO daily_words (
+          date_key, word, lower_word, part_of_speech, phonetic, ipa,
+          meaning, tamil_meaning, example_sentence, example_tamil,
+          synonyms_json, antonyms_json, visual_url, visual_caption, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run(
+        record.dateKey,
+        record.word.trim(),
+        record.word.trim().toLowerCase(),
+        record.partOfSpeech,
+        record.phonetic || '',
+        record.ipa || '',
+        record.meaning,
+        record.tamilMeaning,
+        record.exampleSentence,
+        record.exampleTamil || '',
+        JSON.stringify(record.synonyms || []),
+        JSON.stringify(record.antonyms || []),
+        record.visualUrl || '',
+        record.visualCaption || '',
+        Date.now()
+      );
+  }
+
+  public getDailyWordHistory(limit = 30): Array<{
+    dateKey: string;
+    word: string;
+    partOfSpeech: string;
+    ipa: string;
+    meaning: string;
+    tamilMeaning: string;
+    exampleSentence: string;
+    visualUrl: string;
+  }> {
+    const rawLimit = Number(limit);
+    const safeLimit = Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(365, Math.floor(rawLimit)))
+      : 30;
+    const rows = this.db
+      .prepare(`
+        SELECT date_key, word, part_of_speech, ipa, meaning, tamil_meaning, example_sentence, visual_url
+        FROM daily_words
+        ORDER BY date_key DESC
+        LIMIT ?
+      `)
+      .all(safeLimit) as Record<string, unknown>[];
+    return rows.map((row) => ({
+      dateKey: String(row.date_key),
+      word: String(row.word),
+      partOfSpeech: String(row.part_of_speech),
+      ipa: String(row.ipa || ''),
+      meaning: String(row.meaning),
+      tamilMeaning: String(row.tamil_meaning),
+      exampleSentence: String(row.example_sentence),
+      visualUrl: String(row.visual_url || ''),
+    }));
+  }
+
+  public recordVisualFeedback(input: {
+    word: string;
+    senseKey?: string;
+    imageUrl?: string;
+    provider?: string;
+    reason: string;
+  }): void {
+    const clean = input.word.trim();
+    if (!clean) return;
+    this.db
+      .prepare(`
+        INSERT INTO visual_feedback (word, lower_word, sense_key, image_url, provider, reason, reported_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run(
+        clean,
+        clean.toLowerCase(),
+        input.senseKey || '',
+        input.imageUrl || '',
+        input.provider || '',
+        input.reason.trim().slice(0, 320),
+        Date.now()
+      );
   }
 
   public upsertHeadword(input: DbHeadwordInput): void {
@@ -515,6 +737,17 @@ export class DictionaryDatabase {
     return out.slice(0, limit);
   }
 
+  public listHeadwordStrings(limit = 300): string[] {
+    const rawLimit = Number(limit);
+    const safeLimit = Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(1000, Math.floor(rawLimit)))
+      : 300;
+    const rows = this.db
+      .prepare('SELECT word FROM headwords ORDER BY updated_at DESC, id ASC LIMIT ?')
+      .all(safeLimit) as { word: string }[];
+    return rows.map((r) => String(r.word));
+  }
+
   public getStats(): {
     headwords: number;
     senses: number;
@@ -556,10 +789,8 @@ export function getDictionaryDb(): DictionaryDatabase {
 }
 
 export function seedCuratedLexiconIntoDb(db: DictionaryDatabase): void {
-  const existing = db.getStats();
-  if (existing.headwords >= CURATED_BILINGUAL_LEXICON.length) return;
-
   for (const item of CURATED_BILINGUAL_LEXICON) {
+    if (db.hasHeadword(item.word)) continue;
     const senses: DbSenseInput[] = [];
     if (item.multipleMeanings && item.multipleMeanings.length > 0) {
       item.multipleMeanings.forEach((m, idx) => {

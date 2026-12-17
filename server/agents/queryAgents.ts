@@ -334,6 +334,94 @@ export const REVERSE_CONCEPT_INDEX: ReverseConceptEntry[] = [
       },
     ],
   },
+  {
+    word: 'furious',
+    englishPatterns: [/\bextremely\s+angry\b/i, /\bvery\s+angry\b/i, /\bfull\s+of\s+anger\b/i],
+    tamilPatterns: [/மிகுந்த\s*கோப/, /ஆத்திர/, /கடும்\s*கோப/],
+    tanglishPatterns: [/\bkovam\w*\b/i, /\baaththiram\b/i],
+    alternatives: [
+      {
+        word: 'angry',
+        partOfSpeech: 'adjective',
+        tamilMeaning: 'கோபமான',
+        differenceNote: 'Everyday direct adjective; "furious" expresses intense, blazing anger.',
+      },
+      {
+        word: 'indignant',
+        partOfSpeech: 'adjective',
+        tamilMeaning: 'அநீதியால் எழுந்த கோபம்',
+        differenceNote: 'Anger triggered specifically by unfairness or disrespect.',
+      },
+      {
+        word: 'irate',
+        partOfSpeech: 'adjective',
+        tamilMeaning: 'கொதித்தெழுந்த சினம் கொண்ட',
+        differenceNote: 'Formal adjective often used for outraged customers or speakers.',
+      },
+    ],
+  },
+  {
+    word: 'anxious',
+    englishPatterns: [/\bvery\s+(?:scared|nervous|worried)\b/i, /\bfeeling\s+uneasy\b/i],
+    tamilPatterns: [/பதற்றம்/, /கவலை/, /பயமாக/],
+    tanglishPatterns: [/\bbayam\w*\b/i, /\bpadhattam\b/i],
+    alternatives: [
+      {
+        word: 'nervous',
+        partOfSpeech: 'adjective',
+        tamilMeaning: 'பதற்றமான',
+        differenceNote: 'Common everyday feeling before tests, interviews, or speaking.',
+      },
+      {
+        word: 'apprehensive',
+        partOfSpeech: 'adjective',
+        tamilMeaning: 'தயக்கமான அச்சம் கொண்ட',
+        differenceNote: 'Measured worry about how something upcoming might turn out.',
+      },
+    ],
+  },
+  {
+    word: 'generosity',
+    englishPatterns: [
+      /\bthe\s+act\s+of\s+giving\b/i,
+      /\bgiving\s+(?:something|freely|kindly|money|help)?\s*to\s+others\b/i,
+      /\bwillingness\s+to\s+give\b/i,
+      /\bquality\s+of\s+being\s+kind\s+and\s+giving\b/i,
+    ],
+    tamilPatterns: [/தாராள\s*(?:மனம்|குணம்)/, /கொடை/, /ஈகை/],
+    tanglishPatterns: [/dhaaraalama/i, /kodukura\s+gunam/i],
+    alternatives: [
+      {
+        word: 'charity',
+        partOfSpeech: 'noun',
+        tamilMeaning: 'ஈகை / நன்கொடை',
+        differenceNote: 'Focuses on giving help, money, or resources specifically to people in need.',
+      },
+      {
+        word: 'benevolence',
+        partOfSpeech: 'noun',
+        tamilMeaning: 'நல்லெண்ணம் / கருணை',
+        differenceNote: 'Formal noun emphasizing goodwill and kind disposition toward others.',
+      },
+    ],
+  },
+  {
+    word: 'veterinarian',
+    englishPatterns: [
+      /\b(?:someone|person|doctor)\s+who\s+(?:treats?|heals?|cares?\s+for)\s+(?:sick\s+)?animals?\b/i,
+      /\banimal\s+doctor\b/i,
+    ],
+    tamilPatterns: [/கால்நடை\s*மருத்துவர்/, /விலங்கு\s*மருத்துவர்/],
+    tanglishPatterns: [/animal\s*doctor/i, /naai\s*doctor/i],
+    alternatives: [
+      {
+        word: 'zoologist',
+        partOfSpeech: 'noun',
+        tamilMeaning: 'விலங்கியல் அறிஞர்',
+        differenceNote: 'Studies animal biology and behavior rather than treating sick animals medically.',
+      },
+    ],
+  },
 ];
 
 export function matchCuratedReverseConcept(raw: string): {
@@ -369,12 +457,93 @@ export function parseComparisonQuery(raw: string): string[] | null {
   return null;
 }
 
+export function detectGrammarErrorQuery(raw: string): boolean {
+  const clean = raw.trim();
+  if (!clean || clean.split(/\s+/).length < 3 || hasTamilCharacters(clean)) return false;
+  if (/\b(?:he|she|it)\s+don't\b/i.test(clean)) return true;
+  if (/\b(?:he|she|it)\s+have\b/i.test(clean)) return true;
+  if (/\b(?:i|you|we|they)\s+has\b/i.test(clean)) return true;
+  if (/\b(?:they|we|you)\s+was\b/i.test(clean)) return true;
+  if (/(?<!\b(?:does|did|will|would|can|could|should|may|might|must)\s+)\b(?:he|she|it)\s+go\b/i.test(clean)) return true;
+  if (/\b(?:did not|didn't)\s+(?:went|ate|came|saw)\b/i.test(clean)) return true;
+  if (/\bi\s+am\s+agree\b/i.test(clean)) return true;
+  if (/\bmore\s+(?:better|faster|easier|stronger|taller)\b/i.test(clean)) return true;
+  if (/\ba\s+(?:apple|orange|umbrella|elephant|hour|honest|idea|ant|egg)\b/i.test(clean)) return true;
+  if (/\b(?:explain|explained|explains)\s+(?:me|him|her|us|them)\b/i.test(clean)) return true;
+  if (/\bthere\s+(?:books|friends|cars|bags|pens|students|keys|ideas|clothes|parents|teachers)\b/i.test(clean)) return true;
+  if (/\byour\s+(?:very\s+|so\s+|really\s+|too\s+)?(?:kind|welcome|right|wrong|amazing|smart|late|early|helpful|ready)\b/i.test(clean)) return true;
+  if (/\bif\s+i\s+was\b[^.!?]*\bwould\b/i.test(clean)) return true;
+  if (
+    /\b(yesterday|last\s+(?:night|week|month|year)|ago)\b/i.test(clean) &&
+    /\b(?:he|she|it|i|you|we|they)\s+(?:go|come|eat|see)\b/i.test(clean)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function detectPhraseSituationQuery(raw: string): {
+  focusWord: string;
+  phrase: string;
+  category: string;
+} | null {
+  const clean = raw.trim();
+  if (!clean || clean.split(/\s+/).length < 2 || hasTamilCharacters(clean)) return null;
+  if (detectGrammarErrorQuery(clean)) return null;
+
+  const feelingMatch = clean.match(
+    /^(?:i\s+(?:am|feel|felt|get|getting)|feeling)\s+(?:very\s+|so\s+|really\s+|a\s+bit\s+)?([a-zA-Z-]{3,24})[.!?]*$/i
+  );
+  if (feelingMatch?.[1]) {
+    const emotionWord = feelingMatch[1].toLowerCase();
+    if (
+      /^(nervous|anxious|tired|exhausted|happy|sad|angry|excited|bored|confused|lonely|stressed|worried|proud|grateful|sorry|scared|afraid)$/.test(
+        emotionWord
+      )
+    ) {
+      return {
+        focusWord: emotionWord,
+        phrase: clean,
+        category: 'feeling',
+      };
+    }
+  }
+
+  const howToSayMatch = clean.match(
+    /^(?:how\s+(?:do|can|to)\s+say|polite\s+way\s+to\s+say|better\s+way\s+to\s+say|another\s+way\s+to\s+say)\s+["']?(.+?)["']?\s*\??$/i
+  );
+  if (howToSayMatch?.[1]) {
+    const inner = howToSayMatch[1].toLowerCase();
+    const keyWord =
+      /\bsorry\b/.test(inner)
+        ? 'apologize'
+        : /\bthank\b/.test(inner)
+          ? 'grateful'
+          : /\bhelp\b/.test(inner)
+            ? 'assist'
+            : /\bno\b/.test(inner)
+              ? 'decline'
+              : /\bnervous\b/.test(inner)
+                ? 'nervous'
+                : /\btired\b/.test(inner)
+                  ? 'exhausted'
+                  : inner.split(/\s+/).pop() || clean;
+    return {
+      focusWord: keyWord.replace(/[^a-zA-Z-]/g, '') || 'courteous',
+      phrase: clean,
+      category: 'expression',
+    };
+  }
+
+  return null;
+}
+
 function detectLanguageStyle(raw: string): QueryUnderstandingResult['language'] {
   const hasTamil = hasTamilCharacters(raw);
   const hasLatin = /[a-zA-Z]/.test(raw);
   if (hasTamil && hasLatin) return 'Mixed';
   if (hasTamil) return 'Tamil';
-  if (/\b(?:romba|neraya|mazhai|bayam|thanimai|pidikum|path?i|pazhaya|padikira|kashtam)\b/i.test(raw)) {
+  if (/\b(?:romba|neraya|mazhai|bayam\w*|thanimai|pidikum|path?i|pazhaya|padikira|kashtam\w*|avan|aval|irukan|iruku|irukanga|kovam\w*|enaku|santhosham\w*)\b/i.test(raw)) {
     return 'Tanglish';
   }
   return 'English';
@@ -442,6 +611,33 @@ export function understandQuery(rawQuery: string): QueryUnderstandingResult {
       intent: 'tanglish_to_english',
       language,
       targetConcept: normalized,
+      comparisonWords: [],
+      isSingleWord: false,
+      ambiguous: false,
+    };
+  }
+
+  if (detectGrammarErrorQuery(normalized)) {
+    return {
+      rawQuery,
+      normalizedQuery: normalized,
+      intent: 'grammar_check',
+      language: 'English',
+      targetConcept: normalized,
+      comparisonWords: [],
+      isSingleWord: false,
+      ambiguous: false,
+    };
+  }
+
+  const phraseSituation = detectPhraseSituationQuery(normalized);
+  if (phraseSituation) {
+    return {
+      rawQuery,
+      normalizedQuery: normalized,
+      intent: 'phrase_alternatives',
+      language: 'English',
+      targetConcept: phraseSituation.focusWord,
       comparisonWords: [],
       isSingleWord: false,
       ambiguous: false,
@@ -534,17 +730,27 @@ export async function discoverReverseCandidates(
     : [];
 
   // Re-rank Datamuse candidates using definition compatibility + POS preference + single-word clarity
+  const expectsNoun = /^(?:the\s+(?:act|quality|state)\s+of|someone\s+who|a\s+person\s+who|person\s+who|doctor\s+who|an?\s+)/i.test(
+    query.trim()
+  );
   const rankedDm = dmRaw
     .filter((d) => !d.word.includes(' ') && /^[a-zA-Z'-]+$/.test(d.word))
+    .filter((d) => {
+      const def = (d.defs?.[0] || '').toLowerCase();
+      // Filter rare/noisy technical mismatches when query is clear everyday English
+      return !/\b(?:fear of|obsolete|archaic)\b/i.test(def) || queryLower.includes('fear');
+    })
     .map((item, idx) => {
       const rawDef = (item.defs?.[0] || '').toLowerCase();
+      const posTag = item.tags?.find((t) => ['n', 'v', 'adj', 'adv'].includes(t)) || '';
       const defHits = queryTerms.filter((t) => rawDef.includes(t)).length;
       const basePosRank = Math.max(0, 14 - idx);
+      const nounBonus = expectsNoun && posTag === 'n' ? 5 : 0;
       const curatedBonus = curatedScored.some((c) => c.word.toLowerCase() === item.word.toLowerCase()) ? 8 : 0;
-      const rankScore = basePosRank + defHits * 4 + curatedBonus;
+      const rankScore = basePosRank + defHits * 4 + curatedBonus + nounBonus;
       return {
         word: item.word,
-        pos: item.tags?.find((t) => ['n', 'v', 'adj', 'adv'].includes(t)) || '',
+        pos: posTag,
         def: rawDef.includes('\t') ? rawDef.split('\t')[1] : rawDef,
         rankScore,
         defHits,

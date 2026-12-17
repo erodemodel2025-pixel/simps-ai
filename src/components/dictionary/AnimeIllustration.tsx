@@ -1,8 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { ImagePlus, Loader2, Maximize2, RefreshCw } from 'lucide-react';
+import {
+  ChevronDown,
+  Flag,
+  ImagePlus,
+  Loader2,
+  Maximize2,
+  RefreshCw,
+} from 'lucide-react';
 import { resolveCuratedSemanticAsset } from '../../lib/semanticImageAssets';
 import { SEMANTIC_VISUAL_GUIDE, scoreVisualRelevance } from '../../shared/semanticVisualManifest';
-import type { VisualAgentState, VisualGenerationStyle, VisualImageItem } from '../../shared/types';
+import type {
+  VisualAgentState,
+  VisualDebugReport,
+  VisualGenerationStyle,
+  VisualImageItem,
+} from '../../shared/types';
 import { type ConceptIllustrationTopic } from '../WordIllustrationsLibrary';
 
 interface AnimeIllustrationProps {
@@ -10,7 +22,7 @@ interface AnimeIllustrationProps {
   partOfSpeech: string;
   englishMeaning: string;
   visualConcept?: string;
-  heroTopic: ConceptIllustrationTopic;
+  heroTopic: ConceptIllustrationTopic | (string & {});
   synonyms?: string[];
   verifiedPhotos: VisualImageItem[];
   generatedVisual: VisualImageItem | null;
@@ -19,10 +31,13 @@ interface AnimeIllustrationProps {
   visualLoading: boolean;
   moreImagesLoading: boolean;
   visualNotice: string;
+  debugReport?: VisualDebugReport | null;
   onImageError: (url?: string) => void;
   onInspectImage: (item: VisualImageItem) => void;
   onGenerateVisual: (regenerate: boolean, style?: VisualGenerationStyle) => void;
   onLoadMorePhotos: () => void;
+  onRetryImage?: () => void;
+  onReportImage?: (item: VisualImageItem, reason: string) => Promise<void> | void;
 }
 
 const VISUAL_STYLE_OPTIONS: Array<{ value: VisualGenerationStyle; label: string }> = [
@@ -34,6 +49,13 @@ const VISUAL_STYLE_OPTIONS: Array<{ value: VisualGenerationStyle; label: string 
   { value: 'editorial', label: 'Editorial' },
   { value: 'minimalist', label: 'Minimalist' },
   { value: 'anime', label: 'Anime Scene' },
+];
+
+const REPORT_REASONS = [
+  'Wrong meaning or homonym',
+  'Unrelated subject or animal',
+  'Text overlay / watermark / unclear',
+  'Low quality or misleading scene',
 ];
 
 function escapeSvgText(raw: string): string {
@@ -92,12 +114,18 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
   visualLoading,
   moreImagesLoading,
   visualNotice,
+  debugReport,
   onImageError,
   onInspectImage,
   onGenerateVisual,
   onLoadMorePhotos,
+  onRetryImage,
+  onReportImage,
 }) => {
   const [selectedStyle, setSelectedStyle] = useState<VisualGenerationStyle>('educational');
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState(REPORT_REASONS[0]);
+  const [reporting, setReporting] = useState(false);
 
   const curatedSemantic = useMemo(
     () => resolveCuratedSemanticAsset(word, englishMeaning),
@@ -118,6 +146,14 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
     );
   }, [verifiedPhotos, failedImageUrls, word, englishMeaning]);
 
+  const approvedRealHero = useMemo(
+    () =>
+      rankedVerifiedPhotos.find(
+        (img) => img.kind !== 'conceptual' && img.verification?.decision === 'APPROVE'
+      ) || null,
+    [rankedVerifiedPhotos]
+  );
+
   const guideEntry = SEMANTIC_VISUAL_GUIDE[word.trim().toLowerCase()];
 
   // Universal SVG / API Plate Guarantee:
@@ -134,9 +170,17 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
     );
   }, [word, heroTopic, guideEntry?.caption, visualConcept, englishMeaning, failedImageUrls]);
 
+  // Hero Priority:
+  // 1. User-requested custom generated visual
+  // 2. Live SVIA-approved real photo (kind !== 'conceptual' & decision === 'APPROVE')
+  // 3. Curated offline semantic illustration asset
+  // 4. Context-specific SVG concept plate
   const activeHero: VisualImageItem = useMemo(() => {
     if (generatedVisual?.imageUrl && !failedImageUrls.has(generatedVisual.imageUrl)) {
       return generatedVisual;
+    }
+    if (approvedRealHero) {
+      return approvedRealHero;
     }
     if (curatedSemantic?.imageUrl && !failedImageUrls.has(curatedSemantic.imageUrl)) {
       return curatedSemantic;
@@ -162,6 +206,7 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
   }, [
     generatedVisual,
     failedImageUrls,
+    approvedRealHero,
     curatedSemantic,
     rankedVerifiedPhotos,
     word,
@@ -178,7 +223,7 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
       !failedImageUrls.has(curatedSemantic.imageUrl) &&
       activeHero.id !== curatedSemantic.id
     ) {
-      pool.unshift(curatedSemantic);
+      pool.push(curatedSemantic);
     }
     return pool.filter((img) => img.id !== activeHero.id).slice(0, 3);
   }, [rankedVerifiedPhotos, curatedSemantic, failedImageUrls, activeHero.id]);
@@ -190,6 +235,21 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
     `Visual plate illustrating "${word}".`;
 
   const isDiagramHero = activeHero.kind === 'diagram';
+  const rubricScore =
+    activeHero.verification?.rubric?.totalScore ??
+    debugReport?.rubric?.totalScore ??
+    activeHero.verification?.confidenceScore;
+
+  const handleSubmitReport = async () => {
+    if (!onReportImage || reporting) return;
+    setReporting(true);
+    try {
+      await onReportImage(activeHero, reportReason);
+      setReportOpen(false);
+    } finally {
+      setReporting(false);
+    }
+  };
 
   return (
     <figure className="space-y-3">
@@ -220,12 +280,15 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
             </button>
           </div>
 
-          <figcaption className="space-y-1 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5">
+          <figcaption className="space-y-1.5 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--accent-primary)]">
               <span className="truncate">
                 {activeHero.isAiGenerated
                   ? `Visual Plate · ${selectedStyle}`
                   : activeHero.attribution || 'Visual Context'}
+                {typeof rubricScore === 'number' && rubricScore > 0
+                  ? ` · Fit ${Math.round(rubricScore)}%`
+                  : ''}
               </span>
               {activeHero.sourcePageUrl && (
                 <a
@@ -239,6 +302,75 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
               )}
             </div>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{heroCaption}</p>
+
+            {(onRetryImage || onReportImage) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)]">
+                {onRetryImage && (
+                  <button
+                    type="button"
+                    onClick={onRetryImage}
+                    disabled={visualAgentState === 'searching' || visualLoading}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-primary)] disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 ${visualAgentState === 'searching' ? 'animate-spin' : ''}`}
+                    />
+                    <span>Retry image</span>
+                  </button>
+                )}
+                {onReportImage && (
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen((v) => !v)}
+                    aria-expanded={reportOpen}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400"
+                  >
+                    <Flag className="h-3 w-3" />
+                    <span>Report mismatch</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {reportOpen && onReportImage && (
+              <div className="pt-2 space-y-2 border-t border-[var(--border-subtle)]">
+                <label
+                  htmlFor="visual-report-reason"
+                  className="block text-[11px] font-semibold text-[var(--text-primary)]"
+                >
+                  What doesn&apos;t match &ldquo;{word}&rdquo;?
+                </label>
+                <select
+                  id="visual-report-reason"
+                  value={reportReason}
+                  onChange={(e) => setReportReason(e.target.value)}
+                  className="theme-control w-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+                >
+                  {REPORT_REASONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(false)}
+                    className="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] px-2 py-1"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={reporting}
+                    onClick={() => void handleSubmitReport()}
+                    className="theme-control bg-rose-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+                  >
+                    {reporting ? 'Sending...' : 'Submit & Refresh'}
+                  </button>
+                </div>
+              </div>
+            )}
           </figcaption>
         </div>
       </div>
@@ -320,6 +452,76 @@ export const AnimeIllustration: React.FC<AnimeIllustrationProps> = ({
           <Loader2 className="h-3 w-3 animate-spin" />
           <span>Finding verified visual references...</span>
         </p>
+      )}
+      {!visualNotice && visualAgentState === 'fallback' && activeHero.kind === 'conceptual' && (
+        <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+          Showing an illustrated concept plate matching this sense.
+        </p>
+      )}
+
+      {debugReport && (
+        <details className="theme-control border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[11px]">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+            <span>Visual Match Inspector</span>
+            <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
+          </summary>
+          <div className="border-t border-[var(--border-subtle)] px-3 py-2.5 space-y-1.5 text-[var(--text-secondary)]">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+              <span>
+                <strong className="text-[var(--text-primary)]">Sense:</strong> {debugReport.partOfSpeech} ({debugReport.senseHash})
+              </span>
+              <span>
+                <strong className="text-[var(--text-primary)]">Cache:</strong> {debugReport.cacheLayer}
+              </span>
+              <span>
+                <strong className="text-[var(--text-primary)]">Decision:</strong> {debugReport.decision}
+              </span>
+              <span>
+                <strong className="text-[var(--text-primary)]">Source:</strong> {debugReport.chosenProvider}
+              </span>
+              <span>
+                <strong className="text-[var(--text-primary)]">Candidates:</strong> {debugReport.candidatesFetched}
+              </span>
+              <span>
+                <strong className="text-[var(--text-primary)]">Time:</strong> {debugReport.timingMs}ms
+              </span>
+            </div>
+
+            {debugReport.rubric && (
+              <div className="border-t border-[var(--border-subtle)] pt-1.5 space-y-0.5">
+                <p className="font-semibold text-[var(--text-primary)]">
+                  Rubric Score: {debugReport.rubric.totalScore}/100 (Threshold {debugReport.rubric.threshold})
+                </p>
+                <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                  Subject {debugReport.rubric.subjectMatch}/35 · Meaning {debugReport.rubric.meaningMatch}/25 · Context {debugReport.rubric.contextMatch}/15 · Meta {debugReport.rubric.metadataConsistency}/10 · Clarity {debugReport.rubric.visualClarity}/10 · Edu {debugReport.rubric.educationalValue}/5
+                </p>
+              </div>
+            )}
+
+            {debugReport.queries.length > 0 && (
+              <p>
+                <strong className="text-[var(--text-primary)]">Queries:</strong>{' '}
+                {debugReport.queries.join(' · ')}
+              </p>
+            )}
+            {debugReport.providersChecked.length > 0 && (
+              <p>
+                <strong className="text-[var(--text-primary)]">Providers:</strong>{' '}
+                {debugReport.providersChecked.join(', ')}
+              </p>
+            )}
+            {debugReport.rejectedReasons.length > 0 && (
+              <p className="text-rose-700 dark:text-rose-300">
+                <strong>Filtered:</strong> {debugReport.rejectedReasons.slice(0, 3).join(' | ')}
+              </p>
+            )}
+            {debugReport.errorSummary && (
+              <p className="text-[var(--text-muted)]">
+                <strong className="text-[var(--text-primary)]">Note:</strong> {debugReport.errorSummary}
+              </p>
+            )}
+          </div>
+        </details>
       )}
     </figure>
   );

@@ -8,8 +8,16 @@ import type {
 import {
   isSafePublicImageUrl,
   planVisualSearch,
+  scoreVisualCandidateRelevance,
   verifyVisualCandidate,
 } from './agents/visualAgents.ts';
+
+export function mapSvgTopicToMotif(svgTopic: string | undefined): VisualSceneConcept['motif'] {
+  const clean = (svgTopic || '').trim().toLowerCase();
+  if (!clean || clean === 'abstract') return 'idea';
+  if (clean === 'mountain') return 'courage';
+  return clean as VisualSceneConcept['motif'];
+}
 
 interface WikimediaPage {
   pageid?: number;
@@ -61,6 +69,16 @@ function setCachedImages(key: string, items: VisualImageItem[]): void {
     if (oldest) verifiedImageCache.delete(oldest);
   }
   verifiedImageCache.set(key, { expiresAt: Date.now() + IMAGE_CACHE_TTL_MS, items });
+}
+
+export function invalidateImageCacheForWord(word: string): void {
+  const clean = word.trim().toLowerCase();
+  if (!clean) return;
+  for (const key of Array.from(verifiedImageCache.keys())) {
+    if (key.startsWith(`vis:${clean}:`)) {
+      verifiedImageCache.delete(key);
+    }
+  }
 }
 
 function stripHtml(value: string | undefined): string {
@@ -153,7 +171,7 @@ export async function searchWikipediaImages(
   excludeUrls: string[] = []
 ): Promise<VisualImageItem[]> {
   const cleanWord = word.trim();
-  if (!cleanWord || cleanWord.includes(' ')) return [];
+  if (!cleanWord) return [];
   const seen = new Set(excludeUrls);
   const results: VisualImageItem[] = [];
 
@@ -169,8 +187,9 @@ export async function searchWikipediaImages(
 
   const trySummary = async (titleQuery: string): Promise<VisualImageItem | null> => {
     try {
+      const normalizedTitle = titleQuery.trim().replace(/\s+/g, '_');
       const res = await fetch(
-        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(titleQuery)}`,
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(normalizedTitle)}`,
         {
           headers: {
             'User-Agent': 'SIMPS-AI/2.0 (Educational English-Tamil Dictionary)',
@@ -184,7 +203,7 @@ export async function searchWikipediaImages(
       if (data.type !== 'standard') return null;
 
       const metaText = `${data.title || ''} ${data.description || ''} ${data.extract || ''}`.toLowerCase();
-      // Reject entertainment, biographies, municipalities, and disambiguation articles
+      // Reject entertainment, biographies, municipalities, companies unless requested, and disambiguation articles
       if (
         /\b(album|song|single|studio album|ep by|film|movie|television|tv series|video game|novel by|band|rapper|singer|actor|actress|footballer|politician|municipality|commune|county|census-designated|uss |hms |disambiguation)\b/i.test(
           `${data.description || ''} ${data.extract?.slice(0, 220) || ''}`
@@ -193,9 +212,18 @@ export async function searchWikipediaImages(
         return null;
       }
 
-      // Check semantic overlap so mismatched homographs (e.g., "wander" -> "clock deviation") are rejected
+      // If querying bare "apple" for fruit sense, never allow Apple Inc. corporation article
+      if (
+        cleanWord.toLowerCase() === 'apple' &&
+        !/company|iphone|mac|software|tech/.test(definitionHint.toLowerCase()) &&
+        /\b(technology company|corporation|cupertino|iphone|macintosh)\b/i.test(metaText)
+      ) {
+        return null;
+      }
+
+      // Check semantic overlap so mismatched homographs are rejected
       const overlap = defTokens.filter((t) => metaText.includes(t));
-      const isVerbOrAdjective = /\b(verb|adjective|adverb)\b/i.test(partOfSpeech);
+      const isVerbOrAdjective = /\b(verb|adjective|adverb|idiom|phrasal)\b/i.test(partOfSpeech);
       if (isVerbOrAdjective && overlap.length === 0) {
         return null;
       }
@@ -252,8 +280,81 @@ export async function searchWikipediaImages(
     }
   };
 
-  const direct = await trySummary(cleanWord);
-  if (direct) results.push(direct);
+  const defLower = `${definitionHint} ${concepts.join(' ')}`.toLowerCase();
+  const cleanLower = cleanWord.toLowerCase();
+  let directTitles: string[] = [cleanWord];
+
+  if (cleanLower === 'bank') {
+    directTitles = /river|stream|water|shore|slope|muddy/.test(defLower)
+      ? ['Stream_bank', 'Bank_(geography)']
+      : ['Bank'];
+  } else if (cleanLower === 'bark') {
+    directTitles = /tree|oak|pine|trunk|wood|outer covering|botany/.test(defLower)
+      ? ['Bark_(botany)']
+      : ['Bark_(sound)'];
+  } else if (cleanLower === 'spring') {
+    directTitles = /water|hydrology|mountain|mineral|underground/.test(defLower)
+      ? ['Spring_(hydrology)']
+      : /coil|metal|elastic|mechanism/.test(defLower)
+        ? ['Spring_(device)']
+        : ['Spring_(season)'];
+  } else if (cleanLower === 'mouse') {
+    directTitles = /computer|cursor|click|usb|wireless|peripheral|device/.test(defLower)
+      ? ['Computer_mouse']
+      : ['Mouse'];
+  } else if (cleanLower === 'bat') {
+    directTitles = /cricket|baseball|wooden|club/.test(defLower)
+      ? ['Cricket_bat', 'Baseball_bat']
+      : ['Bat'];
+  } else if (cleanLower === 'ring') {
+    directTitles = /gold|diamond|finger|band|jewelry|jewellery|wedding/.test(defLower)
+      ? ['Ring_(jewellery)']
+      : ['Bell'];
+  } else if (cleanLower === 'crane') {
+    directTitles = /construction|machine|lift|cargo|steel/.test(defLower)
+      ? ['Crane_(machine)']
+      : ['Crane_(bird)'];
+  } else if (cleanLower === 'seal') {
+    directTitles = /ocean|sea|mammal|flippers|arctic/.test(defLower)
+      ? ['Pinniped']
+      : ['Seal_(emblem)'];
+  } else if (cleanLower === 'book' && /\b(verb|reserve|ticket|flight|hotel|seat)\b/.test(`${partOfSpeech} ${defLower}`)) {
+    directTitles = [];
+  } else if (cleanLower === 'watch' && /\b(verb|observe|movie|news|screen|television)\b/.test(`${partOfSpeech} ${defLower}`)) {
+    directTitles = [];
+  }
+
+  for (const title of directTitles) {
+    const direct = await trySummary(title);
+    if (direct) {
+      results.push(direct);
+      break;
+    }
+  }
+
+  if (results.length === 0 && concepts.length > 0) {
+    // Also try Wikipedia opensearch for concrete visual phrase when bare word/idiom has no exact title
+    try {
+      const searchQ = concepts[0].split(' ').slice(0, 3).join(' ');
+      const osRes = await fetch(
+        `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(searchQ)}&limit=3&namespace=0&format=json&origin=*`,
+        { signal: AbortSignal.timeout(1800) }
+      );
+      if (osRes.ok) {
+        const osJson = (await osRes.json()) as [string, string[]?];
+        const candidateTitles = osJson?.[1] || [];
+        for (const t of candidateTitles.slice(0, 2)) {
+          const hit = await trySummary(t);
+          if (hit) {
+            results.push(hit);
+            break;
+          }
+        }
+      }
+    } catch {
+      // Ignore opensearch timeout
+    }
+  }
 
   return results;
 }
@@ -627,12 +728,16 @@ export function getImageProvidersStatus(): {
   };
 }
 
-/**
- * Retrieves candidate visuals using Agent 6 (Visual Research Agent) queries and validates EVERY
- * external image through independent Agent 7 (Visual Verification Agent) before returning.
- * NEVER leaks unverified or <REJECT> stock images to the frontend!
- */
-export async function retrieveRelevantVisuals(options: {
+export interface VisualRetrievalTrace {
+  senseHash: string;
+  queries: string[];
+  providersChecked: string[];
+  candidatesFetched: number;
+  rejectedReasons: string[];
+  errorSummary?: string;
+}
+
+export async function retrieveRelevantVisualsWithTrace(options: {
   word?: string;
   partOfSpeech?: string;
   concepts: string[];
@@ -641,7 +746,7 @@ export async function retrieveRelevantVisuals(options: {
   isAbstract: boolean;
   offset?: number;
   excludeUrls?: string[];
-}): Promise<VisualImageItem[]> {
+}): Promise<{ items: VisualImageItem[]; trace: VisualRetrievalTrace }> {
   const {
     word = '',
     partOfSpeech = 'word',
@@ -666,30 +771,60 @@ export async function retrieveRelevantVisuals(options: {
     .digest('hex')
     .slice(0, 10);
 
-  const cacheKey = `vis:${plan.word.toLowerCase()}:${senseHash}:${offset}:${excludeUrls.length}:v2`;
+  const cacheKey = `vis:${plan.word.toLowerCase()}:${senseHash}:${offset}:${excludeUrls.length}:v3`;
   const cachedVerified = offset === 0 && excludeUrls.length === 0 ? getCachedImages(cacheKey) : null;
 
   const conceptualCards = buildConceptualVisualItems(visualScenes, offset);
+  const trace: VisualRetrievalTrace = {
+    senseHash,
+    queries: plan.searchQueries,
+    providersChecked: [],
+    candidatesFetched: 0,
+    rejectedReasons: [],
+  };
 
   if (cachedVerified) {
-    return cachedVerified.length > 0
-      ? [...cachedVerified, ...conceptualCards].slice(0, 4)
-      : conceptualCards.slice(0, 4);
+    trace.providersChecked = ['Verified Visual Memory Cache'];
+    trace.candidatesFetched = cachedVerified.length;
+    return {
+      items:
+        cachedVerified.length > 0
+          ? [...cachedVerified, ...conceptualCards].slice(0, 4)
+          : conceptualCards.slice(0, 4),
+      trace,
+    };
   }
 
   // Only incur external stock API + pixel vision downloads when Vision Verification is active!
-  const hasVisionKey = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY');
+  const hasVisionKey = Boolean(
+    process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
+  );
   if (!hasVisionKey) {
     // Strictly never display unverified external stock photos offline; rely on original SIMPS AI vector studio artwork!
-    return conceptualCards.slice(0, 4);
+    trace.providersChecked = ['SIMPS AI Concept Studio (Offline Safe Mode)'];
+    return { items: conceptualCards.slice(0, 4), trace };
   }
 
   const primaryQuery = plan.searchQueries[0] || targetWord;
+  trace.providersChecked = [
+    'Wikipedia',
+    'Wikimedia Commons',
+    'Openverse',
+    ...(process.env.UNSPLASH_ACCESS_KEY ? ['Unsplash'] : []),
+    ...(process.env.PEXELS_API_KEY ? ['Pexels'] : []),
+    ...(process.env.PIXABAY_API_KEY ? ['Pixabay'] : []),
+  ];
 
   const runStockAndVerify = async (): Promise<VisualImageItem[]> => {
     const [wpPhotos, wmPhotos, ovPhotos, unPhotos, pxPhotos, pbPhotos] = await Promise.all([
       offset === 0
-        ? searchWikipediaImages(targetWord, partOfSpeech, plan.intendedMeaning, plan.searchQueries, excludeUrls)
+        ? searchWikipediaImages(
+            targetWord,
+            partOfSpeech,
+            plan.intendedMeaning,
+            plan.searchQueries,
+            excludeUrls
+          )
         : Promise.resolve([]),
       searchWikimediaImages(plan.searchQueries, { offset, excludeUrls, limit: 3 }),
       searchOpenverseImages(plan.searchQueries, { offset, excludeUrls, limit: 3 }),
@@ -699,20 +834,60 @@ export async function retrieveRelevantVisuals(options: {
     ]);
 
     const dedup = new Set(excludeUrls);
-    const candidates: VisualImageItem[] = [];
-    for (const item of [...wpPhotos, ...unPhotos, ...pxPhotos, ...pbPhotos, ...ovPhotos, ...wmPhotos]) {
+    const pool: Array<{ item: VisualImageItem; score: number }> = [];
+    const rawAll = [...wpPhotos, ...unPhotos, ...pxPhotos, ...pbPhotos, ...ovPhotos, ...wmPhotos];
+    trace.candidatesFetched = rawAll.length;
+
+    for (const item of rawAll) {
       if (!item.imageUrl || dedup.has(item.imageUrl)) continue;
       dedup.add(item.imageUrl);
-      candidates.push(item);
-      if (candidates.length >= 5) break;
+      const scored = scoreVisualCandidateRelevance(item, plan);
+      if (!scored.rubric.passed || scored.confidenceScore < scored.rubric.threshold) {
+        trace.rejectedReasons.push(
+          `${item.provider || 'Candidate'} "${item.title.slice(0, 32)}": ${scored.semanticReason}`
+        );
+        continue;
+      }
+      pool.push({
+        score: scored.confidenceScore,
+        item: {
+          ...item,
+          verification: item.verification
+            ? {
+                ...item.verification,
+                confidenceScore: scored.confidenceScore,
+                relevanceReason: scored.semanticReason,
+                rubric: scored.rubric,
+              }
+            : undefined,
+        },
+      });
     }
+    pool.sort((a, b) => b.score - a.score);
+    const candidates = pool.slice(0, 5).map((p) => p.item);
     if (candidates.length === 0) return [];
 
     // Independent Agent 7 Pixel + Semantic Verification Gate
     const verificationResults = await Promise.all(
       candidates.map(async (candidate) => {
         const check = await verifyVisualCandidate(candidate, plan);
-        return { candidate, ...check };
+        const relevance = scoreVisualCandidateRelevance(candidate, plan);
+        const passedGate = check.approved && check.report.decision === 'APPROVE' && relevance.rubric.passed;
+        if (!passedGate) {
+          trace.rejectedReasons.push(
+            `${candidate.provider || 'Candidate'} pixel gate: ${check.report.rejection_reason || `Rubric ${relevance.rubric.totalScore}/100`}`
+          );
+        }
+        return {
+          candidate,
+          approved: passedGate,
+          report: {
+            ...check.report,
+            confidenceScore: relevance.confidenceScore,
+            relevanceReason: relevance.semanticReason,
+            rubric: relevance.rubric,
+          },
+        };
       })
     );
 
@@ -728,9 +903,15 @@ export async function retrieveRelevantVisuals(options: {
   try {
     approvedPhotos = await Promise.race([
       runStockAndVerify(),
-      new Promise<VisualImageItem[]>((resolve) => setTimeout(() => resolve([]), 6000)),
+      new Promise<VisualImageItem[]>((resolve) =>
+        setTimeout(() => {
+          trace.errorSummary = 'External visual lookup timed out after 6000ms; served safe concept studio fallback.';
+          resolve([]);
+        }, 6000)
+      ),
     ]);
-  } catch {
+  } catch (err) {
+    trace.errorSummary = err instanceof Error ? err.message : 'External image lookup failed safely.';
     approvedPhotos = [];
   }
 
@@ -739,8 +920,27 @@ export async function retrieveRelevantVisuals(options: {
   }
 
   if (approvedPhotos.length > 0) {
-    return [...approvedPhotos, ...conceptualCards].slice(0, 4);
+    return { items: [...approvedPhotos, ...conceptualCards].slice(0, 4), trace };
   }
 
-  return conceptualCards.slice(0, 4);
+  return { items: conceptualCards.slice(0, 4), trace };
+}
+
+/**
+ * Retrieves candidate visuals using Agent 6 (Visual Research Agent) queries and validates EVERY
+ * external image through independent Agent 7 (Visual Verification Agent) before returning.
+ * NEVER leaks unverified or <REJECT> stock images to the frontend!
+ */
+export async function retrieveRelevantVisuals(options: {
+  word?: string;
+  partOfSpeech?: string;
+  concepts: string[];
+  definitionHint?: string;
+  visualScenes: VisualSceneConcept[];
+  isAbstract: boolean;
+  offset?: number;
+  excludeUrls?: string[];
+}): Promise<VisualImageItem[]> {
+  const { items } = await retrieveRelevantVisualsWithTrace(options);
+  return items;
 }

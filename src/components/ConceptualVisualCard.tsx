@@ -12,7 +12,7 @@ export const ConceptualVisualCard: React.FC<ConceptualVisualCardProps> = ({
   title,
 }) => {
   const paletteByMotif: Record<
-    VisualSceneConcept['motif'],
+    string,
     { bg: string; primary: string; secondary: string; highlight: string }
   > = {
     laughter: { bg: '#FFF8E1', primary: '#6D28D9', secondary: '#FFB703', highlight: '#10B981' },

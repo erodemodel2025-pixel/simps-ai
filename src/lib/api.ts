@@ -7,9 +7,6 @@ import type {
   ExampleSentenceItem,
   GrammarCorrectionMode,
   GrammarCorrectionResult,
-  AssistantDepth,
-  LearningAssistantResponse,
-  LearningProfile,
   ParagraphDecodeResult,
   PronunciationDossier,
   QuickDefinitionResult,
@@ -22,8 +19,6 @@ import type {
   SmartSearchResult,
   StageEnrichmentResult,
   StageVisualsResult,
-  StoryFormat,
-  StoryWeaverResult,
   StudentLevel,
   SVOAnalysisResult,
   ThesaurusPosTab,
@@ -210,6 +205,8 @@ export function fetchWordVisualsApi(
     tamilMeaning?: string;
     concepts?: string[];
     allowAiGeneration?: boolean;
+    contextKey?: string;
+    forceRefresh?: boolean;
   },
   signal?: AbortSignal
 ) {
@@ -218,6 +215,54 @@ export function fetchWordVisualsApi(
     options,
     { timeoutMs: 15000, signal }
   );
+}
+
+export function reportVisualFeedbackApi(options: {
+  word: string;
+  senseKey?: string;
+  imageUrl?: string;
+  provider?: string;
+  reason: string;
+}) {
+  return postJson<{ ok: boolean; message: string }>('/api/visuals/report', options);
+}
+
+export interface DailyWordResponse {
+  entry: {
+    dateKey: string;
+    word: string;
+    partOfSpeech: string;
+    phonetic: string;
+    ipa: string;
+    meaning: string;
+    tamilMeaning: string;
+    exampleSentence: string;
+    exampleTamil: string;
+    synonyms: string[];
+    antonyms: string[];
+    visualUrl: string;
+    visualCaption: string;
+    createdAt: number;
+  };
+  history: Array<{
+    dateKey: string;
+    word: string;
+    partOfSpeech: string;
+    ipa: string;
+    meaning: string;
+    tamilMeaning: string;
+    exampleSentence: string;
+    visualUrl: string;
+  }>;
+}
+
+export async function fetchDailyWordApi(dateKey?: string): Promise<DailyWordResponse> {
+  const qs = dateKey ? `?date=${encodeURIComponent(dateKey)}` : '';
+  const res = await fetch(`/api/daily-word${qs}`);
+  if (!res.ok) {
+    throw new Error('Could not load Daily Word right now.');
+  }
+  return res.json() as Promise<DailyWordResponse>;
 }
 
 export function discoverSearchApi(options: {
@@ -391,26 +436,6 @@ export function getTrainerModuleApi(
 
 export function analyzePronunciationApi(word: string, level: StudentLevel = 'intermediate') {
   return postJson<PronunciationDossier>('/api/pronunciation/analyze', { word, level });
-}
-
-export function weaveStoryApi(options: {
-  words: string[];
-  format?: StoryFormat | 'auto';
-  topic?: string;
-  depth?: AssistantDepth;
-  level?: StudentLevel;
-}) {
-  return postJson<StoryWeaverResult>('/api/story/weave', options);
-}
-
-export function askAssistantApi(options: {
-  query: string;
-  level: StudentLevel;
-  profile?: LearningProfile;
-  recentWords?: string[];
-  recentQuestions?: string[];
-}) {
-  return postJson<LearningAssistantResponse>('/api/assistant/ask', options);
 }
 
 export function fetchPronunciationTtsApi(text: string, accent: 'en-US' | 'en-GB' | 'en-IN' = 'en-US') {

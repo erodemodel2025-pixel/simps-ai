@@ -136,8 +136,8 @@ const POLYSEMOUS_RULES: PolysemousDomainRule[] = [
       {
         domainLabel: 'Water & Nature',
         expectedPos: 'noun',
-        triggerWords: ['water', 'mineral', 'hot', 'natural', 'underground', 'mountain', 'bubbling', 'fresh'],
-        senseKeywords: 'source water flowing ground natural',
+        triggerWords: ['water', 'mineral', 'hot', 'natural', 'underground', 'mountain', 'bubbling', 'bubbled', 'fresh', 'stream'],
+        senseKeywords: 'source water flowing ground natural underground',
         reasonTemplate: 'Sentence refers to natural water sources, selecting the natural water spring sense.',
       },
     ],
@@ -229,15 +229,15 @@ const POLYSEMOUS_RULES: PolysemousDomainRule[] = [
       {
         domainLabel: 'Botany & Trees',
         expectedPos: 'noun',
-        triggerWords: ['tree', 'oak', 'pine', 'trunk', 'wood', 'rough', 'cinnamon', 'peel', 'peeling', 'forest', 'stem'],
-        senseKeywords: 'tough protective outer covering tree trunk wood',
+        triggerWords: ['tree', 'oak', 'pine', 'trunk', 'wood', 'rough', 'cinnamon', 'peel', 'peeling', 'forest', 'stem', 'protects', 'branches', 'outer'],
+        senseKeywords: 'tough protective outer covering tree trunk stems branches wood',
         reasonTemplate: 'Sentence refers to trees or trunks, selecting the outer tree layer sense of "bark".',
       },
       {
         domainLabel: 'Animals & Sound',
         expectedPos: 'verb',
-        triggerWords: ['dog', 'puppy', 'loudly', 'stranger', 'gate', 'night', 'hound', 'dogs', 'noise', 'mail'],
-        senseKeywords: 'sharp explosive cry dog sound',
+        triggerWords: ['dog', 'puppy', 'loudly', 'stranger', 'gate', 'night', 'hound', 'dogs', 'noise', 'mail', 'heard'],
+        senseKeywords: 'short loud explosive sound dog cry',
         reasonTemplate: 'Sentence refers to a dog or loud sound, selecting the dog sound sense of "bark".',
       },
     ],
@@ -423,6 +423,46 @@ const POLYSEMOUS_RULES: PolysemousDomainRule[] = [
       },
     ],
   },
+  {
+    lemma: 'mouse',
+    forms: ['mouse', 'mice'],
+    domains: [
+      {
+        domainLabel: 'Computing & Peripherals',
+        expectedPos: 'noun',
+        triggerWords: ['computer', 'click', 'clicked', 'cursor', 'pointer', 'screen', 'usb', 'wireless', 'keyboard', 'desk', 'scroll', 'file', 'right', 'button'],
+        senseKeywords: 'handheld device computer cursor screen click',
+        reasonTemplate: 'Sentence mentions clicking, files, or computer hardware, selecting the computer peripheral sense of "mouse".',
+      },
+      {
+        domainLabel: 'Nature & Wildlife',
+        expectedPos: 'noun',
+        triggerWords: ['tiny', 'brown', 'furry', 'rodent', 'scurried', 'squeak', 'cheese', 'tail', 'whiskers', 'barn', 'wheat', 'floor', 'cat', 'hole', 'field'],
+        senseKeywords: 'small furry rodent round ears thin tail animal',
+        reasonTemplate: 'Sentence describes a small animal moving across a floor or field, selecting the rodent sense of "mouse".',
+      },
+    ],
+  },
+  {
+    lemma: 'ring',
+    forms: ['ring', 'rings', 'rang', 'rung', 'ringing'],
+    domains: [
+      {
+        domainLabel: 'Jewelry & Accessories',
+        expectedPos: 'noun',
+        triggerWords: ['gold', 'silver', 'diamond', 'finger', 'wedding', 'engagement', 'wore', 'wear', 'wearing', 'band', 'jewel', 'box', 'hand', 'shiny'],
+        senseKeywords: 'small circular band worn finger jewelry gold diamond',
+        reasonTemplate: 'Sentence mentions gold, diamond, or wearing jewelry, selecting the finger jewelry sense of "ring".',
+      },
+      {
+        domainLabel: 'Sound & Bells',
+        expectedPos: 'verb',
+        triggerWords: ['bell', 'school', 'phone', 'telephone', 'alarm', 'hear', 'heard', 'loudly', 'chime', 'buzzer', 'morning', 'sound', 'ear'],
+        senseKeywords: 'make clear resonant vibrating sound bell',
+        reasonTemplate: 'Sentence mentions bells or sound, selecting the bell-sounding sense of "ring".',
+      },
+    ],
+  },
 ];
 
 const CONTEXT_STOPWORDS = new Set([
@@ -509,6 +549,60 @@ export function extractContextualDisambiguation(rawQuery: string): ContextExtrac
       contextClue: 'sloping land river water shore edge',
       domainLabel: 'Nature & Geography',
       matchReason: 'Recognized "river bank" as the riverside land sense of "bank".',
+    };
+  }
+  if (/^(?:computer|wireless|usb|optical|gaming)\s+mouse$/i.test(q)) {
+    return {
+      word: 'mouse',
+      expectedPos: 'noun',
+      contextClue: 'handheld device computer cursor screen click',
+      domainLabel: 'Computing & Peripherals',
+      matchReason: 'Recognized computing collocation for "mouse".',
+    };
+  }
+  if (/^(?:field|house|white|tiny)\s+mouse$/i.test(q)) {
+    return {
+      word: 'mouse',
+      expectedPos: 'noun',
+      contextClue: 'small furry rodent round ears thin tail animal',
+      domainLabel: 'Nature & Wildlife',
+      matchReason: 'Recognized wildlife rodent collocation for "mouse".',
+    };
+  }
+  if (/^(?:tree|oak|pine)\s+bark$/i.test(q)) {
+    return {
+      word: 'bark',
+      expectedPos: 'noun',
+      contextClue: 'outer covering trunk tree wood texture',
+      domainLabel: 'Botany & Nature',
+      matchReason: 'Recognized botanical collocation for tree "bark".',
+    };
+  }
+  if (/^dog\s+bark$/i.test(q)) {
+    return {
+      word: 'bark',
+      expectedPos: 'verb',
+      contextClue: 'loud sharp vocal sound made by a dog',
+      domainLabel: 'Animals & Sound',
+      matchReason: 'Recognized animal vocalization collocation for "bark".',
+    };
+  }
+  if (/^(?:diamond|gold|silver|wedding|engagement)\s+ring$/i.test(q)) {
+    return {
+      word: 'ring',
+      expectedPos: 'noun',
+      contextClue: 'small circular band worn finger jewelry gold diamond',
+      domainLabel: 'Jewelry & Accessories',
+      matchReason: 'Recognized jewelry collocation for "ring".',
+    };
+  }
+  if (/^(?:water|hot|mineral|natural)\s+spring$/i.test(q)) {
+    return {
+      word: 'spring',
+      expectedPos: 'noun',
+      contextClue: 'natural source of fresh water welling up hydrology',
+      domainLabel: 'Nature & Water',
+      matchReason: 'Recognized hydrology collocation for water "spring".',
     };
   }
 

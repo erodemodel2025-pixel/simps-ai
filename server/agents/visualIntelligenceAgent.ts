@@ -4,13 +4,24 @@ import path from 'node:path';
 import type {
   MascotCharacterId,
   StageVisualsResult,
+  VisualDebugReport,
   VisualImageItem,
   VisualResearchPlan,
   VisualSceneConcept,
 } from '../../src/shared/types.ts';
 import { generateNanoBananaConceptImage, isAiQuotaAvailable } from '../geminiService.ts';
-import { buildConceptualVisualItems, retrieveRelevantVisuals } from '../imageService.ts';
-import { isSafePublicImageUrl, planVisualSearch, verifyVisualCandidate } from './visualAgents.ts';
+import {
+  buildConceptualVisualItems,
+  invalidateImageCacheForWord,
+  mapSvgTopicToMotif,
+  retrieveRelevantVisualsWithTrace,
+} from '../imageService.ts';
+import {
+  evaluateVisualRubric,
+  isSafePublicImageUrl,
+  planVisualSearch,
+  verifyVisualCandidate,
+} from './visualAgents.ts';
 
 const VISUAL_LIBRARY_DIR = path.resolve(process.cwd(), 'cache', 'visual-library');
 const MAX_STORED_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -33,6 +44,7 @@ export interface VisualLibraryMetadata {
   slug: string;
   partOfSpeech: string;
   sense: string;
+  senseHash?: string;
   updatedAt: number;
   recommendedMascot: MascotCharacterId;
   providerUsed: string;
@@ -41,6 +53,14 @@ export interface VisualLibraryMetadata {
       localFilename?: string;
     }
   >;
+}
+
+export function computeVisualSenseHash(word: string, partOfSpeech: string, sense: string): string {
+  return crypto
+    .createHash('sha1')
+    .update(`${word.trim()}:${partOfSpeech.trim()}:${sense.trim()}`.toLowerCase())
+    .digest('hex')
+    .slice(0, 10);
 }
 
 export interface VisualImageProvider {
@@ -146,15 +166,38 @@ export const googleFlowProvider: VisualImageProvider = {
   fetchOrCreate: async () => [],
 };
 
-function readLibraryMetadata(slug: string): VisualLibraryMetadata | null {
+function readLibraryMetadata(slug: string, senseHash?: string, senseHint?: string): VisualLibraryMetadata | null {
   if (!slug) return null;
   try {
-    const metaPath = path.resolve(VISUAL_LIBRARY_DIR, slug, 'metadata.json');
-    if (!metaPath.startsWith(VISUAL_LIBRARY_DIR + path.sep)) return null;
-    if (!fs.existsSync(metaPath)) return null;
-    const raw = fs.readFileSync(metaPath, 'utf8');
+    const dir = path.resolve(VISUAL_LIBRARY_DIR, slug);
+    const senseMetaPath = senseHash ? path.resolve(dir, `sense-${senseHash}.json`) : null;
+    const defaultMetaPath = path.resolve(dir, 'metadata.json');
+    const chosenPath =
+      senseMetaPath && senseMetaPath.startsWith(VISUAL_LIBRARY_DIR + path.sep) && fs.existsSync(senseMetaPath)
+        ? senseMetaPath
+        : defaultMetaPath;
+    if (!chosenPath.startsWith(VISUAL_LIBRARY_DIR + path.sep)) return null;
+    if (!fs.existsSync(chosenPath)) return null;
+    const raw = fs.readFileSync(chosenPath, 'utf8');
     const parsed = JSON.parse(raw) as VisualLibraryMetadata;
     if (!parsed || !Array.isArray(parsed.items)) return null;
+
+    // Strict cross-sense check when caller specified a distinct sense
+    if (senseHash && parsed.senseHash && parsed.senseHash !== senseHash) {
+      return null;
+    }
+    if (senseHint && parsed.sense && chosenPath === defaultMetaPath) {
+      const hintTokens = senseHint
+        .toLowerCase()
+        .replace(/[^a-z\s]/g, ' ')
+        .split(/\s+/)
+        .filter((t) => t.length >= 4);
+      const savedLow = parsed.sense.toLowerCase();
+      if (hintTokens.length > 0 && !hintTokens.some((t) => savedLow.includes(t))) {
+        return null;
+      }
+    }
+
     // Validate referenced local files still exist cleanly
     const validItems = parsed.items.filter((item) => {
       if (item.localFilename) {
@@ -170,10 +213,27 @@ function readLibraryMetadata(slug: string): VisualLibraryMetadata | null {
   }
 }
 
+export function purgeVisualLibraryForWord(word: string): boolean {
+  const slug = sanitizeWordSlug(word);
+  invalidateImageCacheForWord(word);
+  if (!slug) return false;
+  const wordDir = path.resolve(VISUAL_LIBRARY_DIR, slug);
+  if (!wordDir.startsWith(VISUAL_LIBRARY_DIR + path.sep) || !fs.existsSync(wordDir)) {
+    return false;
+  }
+  try {
+    fs.rmSync(wordDir, { recursive: true, force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function persistVerifiedVisualAssets(options: {
   word: string;
   partOfSpeech: string;
   sense: string;
+  senseHash?: string;
   mascot: MascotCharacterId;
   providerUsed: string;
   items: VisualImageItem[];
@@ -189,6 +249,9 @@ async function persistVerifiedVisualAssets(options: {
   const wordDir = path.resolve(VISUAL_LIBRARY_DIR, slug);
   if (!wordDir.startsWith(VISUAL_LIBRARY_DIR + path.sep)) return options.items;
 
+  const computedHash =
+    options.senseHash || computeVisualSenseHash(options.word, options.partOfSpeech, options.sense);
+
   try {
     fs.mkdirSync(wordDir, { recursive: true });
     const storedItems: Array<VisualImageItem & { localFilename?: string }> = [];
@@ -203,7 +266,7 @@ async function persistVerifiedVisualAssets(options: {
           const ext = ALLOWED_EXT_BY_MIME[m[1].toLowerCase()];
           const buf = Buffer.from(m[2], 'base64');
           if (ext && buf.byteLength >= 1024 && buf.byteLength <= MAX_STORED_IMAGE_BYTES) {
-            const filename = `ai-${idx + 1}${ext}`;
+            const filename = `ai-${computedHash}-${idx + 1}${ext}`;
             const target = resolveSafeVisualAssetPath(slug, filename);
             if (target) {
               fs.writeFileSync(target.filePath, buf);
@@ -227,7 +290,7 @@ async function persistVerifiedVisualAssets(options: {
               const buf = Buffer.from(await res.arrayBuffer());
               if (buf.byteLength >= 1024 && buf.byteLength <= MAX_STORED_IMAGE_BYTES) {
                 const hash = crypto.createHash('sha1').update(item.imageUrl!).digest('hex').slice(0, 6);
-                const filename = `stock-${idx + 1}-${hash}${ext}`;
+                const filename = `stock-${computedHash}-${idx + 1}-${hash}${ext}`;
                 const target = resolveSafeVisualAssetPath(slug, filename);
                 if (target) {
                   fs.writeFileSync(target.filePath, buf);
@@ -255,11 +318,18 @@ async function persistVerifiedVisualAssets(options: {
       slug,
       partOfSpeech: options.partOfSpeech,
       sense: options.sense.slice(0, 140),
+      senseHash: computedHash,
       updatedAt: Date.now(),
       recommendedMascot: options.mascot,
       providerUsed: options.providerUsed,
       items: storedItems,
     };
+
+    const senseMetaPath = path.resolve(wordDir, `sense-${computedHash}.json`);
+    if (senseMetaPath.startsWith(VISUAL_LIBRARY_DIR + path.sep)) {
+      fs.writeFileSync(`${senseMetaPath}.tmp`, JSON.stringify(meta, null, 2), 'utf8');
+      fs.renameSync(`${senseMetaPath}.tmp`, senseMetaPath);
+    }
 
     const metaPath = path.resolve(wordDir, 'metadata.json');
     if (metaPath.startsWith(VISUAL_LIBRARY_DIR + path.sep)) {
@@ -274,14 +344,23 @@ async function persistVerifiedVisualAssets(options: {
   }
 }
 
-export function loadVerifiedLibraryVisuals(word: string): {
+export function loadVerifiedLibraryVisuals(
+  word: string,
+  senseHint?: string,
+  partOfSpeech = ''
+): {
   items: VisualImageItem[];
   providerUsed: string;
   recommendedMascot?: MascotCharacterId;
+  senseHash?: string;
 } | null {
   const slug = sanitizeWordSlug(word);
   if (!slug) return null;
-  const meta = readLibraryMetadata(slug);
+  const senseHash =
+    senseHint && partOfSpeech
+      ? computeVisualSenseHash(word, partOfSpeech, senseHint)
+      : undefined;
+  const meta = readLibraryMetadata(slug, senseHash, senseHint);
   if (!meta) return null;
   const realPhotos = meta.items.filter((i) => i.kind !== 'conceptual');
   if (realPhotos.length === 0) return null;
@@ -289,6 +368,7 @@ export function loadVerifiedLibraryVisuals(word: string): {
     items: realPhotos,
     providerUsed: `${meta.providerUsed} (Cached Library)`,
     recommendedMascot: meta.recommendedMascot,
+    senseHash: meta.senseHash,
   };
 }
 
@@ -332,16 +412,36 @@ export async function resolveVisualIntelligence(options: {
       visualConcept: plan.visualConcept,
       englishCaption: options.definition,
       tamilCaption: options.tamilMeaning || `"${cleanWord}" கருத்திற்கான விளக்கப் படம்.`,
-      motif: 'idea',
+      motif: mapSvgTopicToMotif(plan.svgTopic),
       accentColor: '#6D28D9',
     },
   ];
   const conceptualFallback = buildConceptualVisualItems(visualScenes, 0);
 
-  // 1. Check permanent verified visual library on disk first (<5ms)
-  const libraryHit = loadVerifiedLibraryVisuals(cleanWord);
+  const senseHash = computeVisualSenseHash(cleanWord, options.partOfSpeech, options.definition);
+
+  // 1. Check permanent verified visual library on disk first (<5ms, strictly sense-isolated)
+  const libraryHit = loadVerifiedLibraryVisuals(cleanWord, options.definition, options.partOfSpeech);
   if (libraryHit && libraryHit.items.length > 0) {
     const merged = [...libraryHit.items, ...conceptualFallback].slice(0, 4);
+    const totalMs = Date.now() - startedAt;
+    const heroRubric =
+      libraryHit.items[0].verification?.rubric || evaluateVisualRubric(libraryHit.items[0], plan);
+    const debugReport: VisualDebugReport = {
+      word: cleanWord,
+      partOfSpeech: options.partOfSpeech,
+      senseSummary: options.definition.slice(0, 120),
+      senseHash,
+      queries: plan.searchQueries,
+      providersChecked: ['Disk Visual Library'],
+      candidatesFetched: libraryHit.items.length,
+      rejectedReasons: [],
+      chosenProvider: libraryHit.providerUsed,
+      decision: libraryHit.items[0].verification?.decision || 'APPROVE',
+      rubric: heroRubric,
+      cacheLayer: 'disk-library',
+      timingMs: totalMs,
+    };
     return {
       word: cleanWord,
       status: 'ready',
@@ -350,18 +450,19 @@ export async function resolveVisualIntelligence(options: {
       recommendedMascot: libraryHit.recommendedMascot || mascot,
       providerUsed: libraryHit.providerUsed,
       flowSupported: googleFlowProvider.isSupported().supported,
+      debugReport,
       timingMs: {
-        retrievalMs: Date.now() - startedAt,
+        retrievalMs: totalMs,
         generationMs: 0,
         verificationMs: 0,
-        totalMs: Date.now() - startedAt,
+        totalMs,
       },
     };
   }
 
-  // 2. Check Open Educational Stock Libraries + Independent Pixel Verification
+  // 2. Check Open Educational Stock Libraries + Independent Pixel Verification + 100-Point Rubric
   const tRetrieveStart = Date.now();
-  const verifiedItems = await retrieveRelevantVisuals({
+  const { items: verifiedItems, trace } = await retrieveRelevantVisualsWithTrace({
     word: cleanWord,
     partOfSpeech: options.partOfSpeech,
     concepts: plan.searchQueries,
@@ -380,11 +481,14 @@ export async function resolveVisualIntelligence(options: {
       word: cleanWord,
       partOfSpeech: options.partOfSpeech,
       sense: options.definition,
+      senseHash,
       mascot,
       providerUsed: realApproved[0].provider || 'Wikimedia Commons',
       items: verifiedItems,
     });
     const hero = persisted.find((i) => i.kind !== 'conceptual') || null;
+    const totalMs = Date.now() - startedAt;
+    const heroRubric = hero?.verification?.rubric || (hero ? evaluateVisualRubric(hero, plan) : undefined);
     return {
       word: cleanWord,
       status: hero ? 'ready' : 'fallback',
@@ -393,11 +497,27 @@ export async function resolveVisualIntelligence(options: {
       recommendedMascot: mascot,
       providerUsed: realApproved[0].provider || 'Verified Educational Library',
       flowSupported: false,
+      debugReport: {
+        word: cleanWord,
+        partOfSpeech: options.partOfSpeech,
+        senseSummary: options.definition.slice(0, 120),
+        senseHash,
+        queries: trace.queries,
+        providersChecked: trace.providersChecked,
+        candidatesFetched: trace.candidatesFetched,
+        rejectedReasons: trace.rejectedReasons.slice(0, 8),
+        chosenProvider: realApproved[0].provider || 'Verified Educational Library',
+        decision: hero?.verification?.decision || 'APPROVE',
+        rubric: heroRubric,
+        cacheLayer: 'live-verified',
+        timingMs: totalMs,
+        errorSummary: trace.errorSummary,
+      },
       timingMs: {
         retrievalMs,
         generationMs: 0,
         verificationMs: retrievalMs,
-        totalMs: Date.now() - startedAt,
+        totalMs,
       },
     };
   }
@@ -414,16 +534,19 @@ export async function resolveVisualIntelligence(options: {
       });
       generationMs = Date.now() - tGen;
       const check = await verifyVisualCandidate(generated, plan);
-      if (check.approved || !check.report.misleading_content) {
-        generated.verification = check.report;
+      const genRubric = evaluateVisualRubric(generated, plan);
+      if ((check.approved || !check.report.misleading_content) && genRubric.passed) {
+        generated.verification = { ...check.report, rubric: genRubric };
         const persisted = await persistVerifiedVisualAssets({
           word: cleanWord,
           partOfSpeech: options.partOfSpeech,
           sense: options.definition,
+          senseHash,
           mascot,
           providerUsed: 'Nano Banana AI',
           items: [generated, ...conceptualFallback],
         });
+        const totalMs = Date.now() - startedAt;
         return {
           word: cleanWord,
           status: 'ready',
@@ -432,11 +555,26 @@ export async function resolveVisualIntelligence(options: {
           recommendedMascot: mascot,
           providerUsed: 'Nano Banana AI',
           flowSupported: false,
+          debugReport: {
+            word: cleanWord,
+            partOfSpeech: options.partOfSpeech,
+            senseSummary: options.definition.slice(0, 120),
+            senseHash,
+            queries: trace.queries,
+            providersChecked: [...trace.providersChecked, 'Nano Banana AI'],
+            candidatesFetched: trace.candidatesFetched + 1,
+            rejectedReasons: trace.rejectedReasons.slice(0, 8),
+            chosenProvider: 'Nano Banana AI',
+            decision: generated.verification.decision,
+            rubric: genRubric,
+            cacheLayer: 'ai-generated',
+            timingMs: totalMs,
+          },
           timingMs: {
             retrievalMs,
             generationMs,
             verificationMs: Date.now() - tGen - generationMs,
-            totalMs: Date.now() - startedAt,
+            totalMs,
           },
         };
       }
@@ -447,6 +585,8 @@ export async function resolveVisualIntelligence(options: {
   }
 
   // 4. Clean safe conceptual illustration fallback (never leaks unverified photos or errors)
+  const totalMs = Date.now() - startedAt;
+  const fallbackRubric = conceptualFallback[0] ? evaluateVisualRubric(conceptualFallback[0], plan) : undefined;
   return {
     word: cleanWord,
     status: 'fallback',
@@ -455,11 +595,27 @@ export async function resolveVisualIntelligence(options: {
     recommendedMascot: mascot,
     providerUsed: 'SIMPS AI Concept Studio',
     flowSupported: false,
+    debugReport: {
+      word: cleanWord,
+      partOfSpeech: options.partOfSpeech,
+      senseSummary: options.definition.slice(0, 120),
+      senseHash,
+      queries: trace.queries,
+      providersChecked: trace.providersChecked,
+      candidatesFetched: trace.candidatesFetched,
+      rejectedReasons: trace.rejectedReasons.slice(0, 8),
+      chosenProvider: 'SIMPS AI Concept Studio',
+      decision: 'APPROVE',
+      rubric: fallbackRubric,
+      cacheLayer: 'conceptual-fallback',
+      timingMs: totalMs,
+      errorSummary: trace.errorSummary,
+    },
     timingMs: {
       retrievalMs,
       generationMs,
       verificationMs: 0,
-      totalMs: Date.now() - startedAt,
+      totalMs,
     },
   };
 }

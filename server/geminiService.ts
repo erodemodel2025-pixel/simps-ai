@@ -32,6 +32,9 @@ import { fetchFullDictionaryData } from './dictionaryService.ts';
 import {
   buildDeterministicConnectionGraph,
   buildDeterministicEnhanceInsight,
+  buildDeterministicParagraphDecode,
+  buildDeterministicReadingPassage,
+  buildDeterministicSentenceBuild,
   buildDeterministicSVOAnalysis,
   buildDeterministicTrainerTopic,
   buildDeterministicWordComparison,
@@ -119,9 +122,14 @@ function isQuotaError(error: unknown): boolean {
   return /429|RESOURCE_EXHAUSTED|quota/i.test(msg);
 }
 
+function isTransientUnavailableError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  return /503|UNAVAILABLE|high demand|overloaded|timed out|timeout|AbortError/i.test(msg);
+}
+
 function isNonRetryableError(error: unknown): boolean {
   const msg = error instanceof Error ? error.message : String(error);
-  return /429|RESOURCE_EXHAUSTED|quota|403|401|PERMISSION_DENIED|API_KEY_INVALID|400|INVALID_ARGUMENT/i.test(
+  return /429|RESOURCE_EXHAUSTED|quota|403|401|PERMISSION_DENIED|API_KEY_INVALID|400|INVALID_ARGUMENT|503|UNAVAILABLE|high demand|timed out|timeout/i.test(
     msg
   );
 }
@@ -134,6 +142,7 @@ function getClient(): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
+      timeout: 10500,
       headers: {
         'User-Agent': 'aistudio-build',
       },
@@ -144,7 +153,7 @@ function getClient(): GoogleGenAI {
 export async function synthesizePronunciationTts(
   text: string,
   accent: 'en-US' | 'en-GB' | 'en-IN' = 'en-US'
-): Promise<{ audioBase64: string; mimeType: string; accent: string }> {
+): Promise<{ audioBase64: string; mimeType: string; accent: string; provider: string }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new MissingApiKeyError();
@@ -153,12 +162,46 @@ export async function synthesizePronunciationTts(
     throw new QuotaExhaustedError();
   }
 
-  const ttsAi = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+  const audioAi = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
   const voiceName =
     accent === 'en-GB' ? 'Kore' : accent === 'en-IN' ? 'Aoede' : 'Puck';
 
   try {
-    const response = await ttsAi.models.generateContent({
+    const interactionsClient = audioAi as unknown as {
+      interactions?: {
+        create: (params: Record<string, unknown>) => Promise<{
+          outputs?: Array<{ type?: string; data?: string; mime_type?: string }>;
+        }>;
+      };
+    };
+
+    if (interactionsClient.interactions?.create) {
+      const interaction = await interactionsClient.interactions.create({
+        model: 'gemini-3.8-flash-lite-tts',
+        input: [{ type: 'text', text }],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [{ language: accent, voice: voiceName }],
+        },
+        store: false,
+      });
+
+      const audioOutput = interaction.outputs?.find(
+        (out) => out?.type === 'audio' && typeof out.data === 'string' && out.data.length > 0
+      );
+      if (audioOutput?.data) {
+        quotaCooldownUntil = 0;
+        return {
+          audioBase64: audioOutput.data,
+          mimeType: audioOutput.mime_type || 'audio/wav',
+          accent,
+          provider: 'gemini-3.8-flash-lite-tts',
+        };
+      }
+    }
+
+    // Secondary fallback path if SDK build only exposes models.generateContent
+    const response = await audioAi.models.generateContent({
       model: 'gemini-3.8-flash-lite-tts',
       contents: `Pronounce clearly for an English learner: ${text}`,
       config: {
@@ -176,10 +219,12 @@ export async function synthesizePronunciationTts(
     if (!part?.inlineData?.data) {
       throw new Error('TTS audio payload unavailable');
     }
+    quotaCooldownUntil = 0;
     return {
       audioBase64: part.inlineData.data,
       mimeType: part.inlineData.mimeType || 'audio/wav',
       accent,
+      provider: 'gemini-3.8-flash-lite-tts',
     };
   } catch (error) {
     if (isQuotaError(error)) {
@@ -202,16 +247,21 @@ async function generateStructuredJson<T>(
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
-        contents,
-        config: {
-          systemInstruction,
-          responseMimeType: 'application/json',
-          responseSchema,
-          thinkingConfig: { thinkingLevel },
-        },
-      });
+      const response = await Promise.race([
+        ai.models.generateContent({
+          model: MODEL_NAME,
+          contents,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema,
+            thinkingConfig: { thinkingLevel },
+          },
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Gemini request timed out after 11000ms')), 11000)
+        ),
+      ]);
       quotaCooldownUntil = 0;
       return extractSafeJson<T>(response.text);
     } catch (error) {
@@ -219,6 +269,9 @@ async function generateStructuredJson<T>(
       if (isQuotaError(error)) {
         quotaCooldownUntil = Date.now() + 1000 * 60 * 10;
         throw new QuotaExhaustedError();
+      }
+      if (isTransientUnavailableError(error)) {
+        quotaCooldownUntil = Date.now() + 1000 * 60;
       }
       if (isNonRetryableError(error)) {
         break;
@@ -1082,21 +1135,52 @@ export async function generateReadingPassage(options: {
     ],
   };
 
+  if (!isAiQuotaAvailable()) {
+    return buildDeterministicReadingPassage(options);
+  }
+
   const prompt = options.customText
-    ? `Use this exact student-provided passage (do not rewrite its meaning) and create 5 diverse reading comprehension questions across categories (Main idea, Supporting details, Vocabulary in context, Inference, Tone/Author purpose/Critical thinking), plus 4 key vocabulary items with Tamil meanings.
+    ? `Use this exact student-provided passage (do not rewrite its meaning) and create 5 diverse reading comprehension questions across categories (Main idea, Supporting details, Vocabulary in context, Inference, Tone/Author purpose/Critical thinking), plus 4 key vocabulary items that literally appear in the passage with Tamil meanings.
 Reading level: ${options.level}.
 Passage: ${wrapUntrustedStudentText(options.customText)}`
     : `Write an engaging, well-crafted ${options.genre} reading passage (140-230 words) at the "${options.level}" level${options.topic ? ` about "${options.topic}"` : ''}.
 Then create 5 diverse multiple-choice comprehension questions covering Main idea, Supporting details, Vocabulary in context, Inference, and Author's purpose/Critical thinking.
-For every question provide 4 options, correctIndex (0-3), why the right answer is correct, why the other 3 options are incorrect, and a helpful Tamil explanation.`;
+For every question provide 4 options, correctIndex (0-3), why the right answer is correct, why the other 3 options are incorrect, and a helpful Tamil explanation.
+IMPORTANT: Every word listed in keyVocabulary must literally appear inside your passage.`;
 
-  return generateStructuredJson<ReadingPassageResult>(SYSTEM_EDU_RULES, prompt, schema);
+  try {
+    const res = await generateStructuredJson<ReadingPassageResult>(SYSTEM_EDU_RULES, prompt, schema);
+    const passageText = res.passage || '';
+    const verifiedVocab = (res.keyVocabulary || []).filter((item) => {
+      const escaped = (item.word || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return escaped && new RegExp(`\\b${escaped}\\b`, 'i').test(passageText);
+    });
+    const fallbackDet = buildDeterministicReadingPassage({
+      ...options,
+      customText: passageText || options.customText,
+    });
+    const finalVocab =
+      verifiedVocab.length > 0 ? verifiedVocab : fallbackDet.keyVocabulary;
+    const words = passageText.trim().split(/\s+/).filter(Boolean);
+    return {
+      ...res,
+      wordCount: words.length || res.wordCount,
+      readingTimeMinutes: Math.max(1, Math.round((words.length || 150) / 150)),
+      keyVocabulary: finalVocab,
+    };
+  } catch {
+    return buildDeterministicReadingPassage(options);
+  }
 }
 
 export async function decodeParagraph(
   paragraph: string,
   level: StudentLevel
 ): Promise<ParagraphDecodeResult> {
+  if (!isAiQuotaAvailable()) {
+    return buildDeterministicParagraphDecode(paragraph, level);
+  }
+
   const schema = {
     type: Type.OBJECT,
     properties: {
@@ -1178,7 +1262,11 @@ export async function decodeParagraph(
 Paragraph: ${wrapUntrustedStudentText(paragraph)}
 Include overall summary, Tamil summary, central theme, key arguments, facts, author's intention, inference, difficult expressions, and every sentence's breakdown (simple English, Tamil meaning, difficult vocabulary, grammar structure, sentence pattern, main idea, connectors, contextual interpretation).`;
 
-  return generateStructuredJson<ParagraphDecodeResult>(SYSTEM_EDU_RULES, prompt, schema);
+  try {
+    return await generateStructuredJson<ParagraphDecodeResult>(SYSTEM_EDU_RULES, prompt, schema);
+  } catch {
+    return buildDeterministicParagraphDecode(paragraph, level);
+  }
 }
 
 export async function buildSentence(
@@ -1194,6 +1282,10 @@ export async function buildSentence(
   },
   level: StudentLevel
 ): Promise<SentenceBuilderResult> {
+  if (!isAiQuotaAvailable()) {
+    return buildDeterministicSentenceBuild(components, level);
+  }
+
   const schema = {
     type: Type.OBJECT,
     properties: {
@@ -1240,7 +1332,11 @@ Return:
 4. Natural Tamil translation of the expanded sentence
 5. Grammar analysis & why English word order matters here (both English and Tamil).`;
 
-  return generateStructuredJson<SentenceBuilderResult>(SYSTEM_EDU_RULES, prompt, schema);
+  try {
+    return await generateStructuredJson<SentenceBuilderResult>(SYSTEM_EDU_RULES, prompt, schema);
+  } catch {
+    return buildDeterministicSentenceBuild(components, level);
+  }
 }
 
 export async function assistWriting(options: {

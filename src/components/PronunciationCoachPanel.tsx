@@ -355,7 +355,7 @@ export const PronunciationCoachPanel: React.FC<PronunciationCoachPanelProps> = (
                   ? `Verified dictionary audio ready (${accent})`
                   : exactVoiceAvailable
                     ? `Synthesized device voice ready (${accent})`
-                    : `Exact ${accent} system voice unavailable on this device — using fallback voice`}
+                    : `Exact ${accent} system voice unavailable on device — using AI / fallback voice`}
             </span>
           </div>
         </div>

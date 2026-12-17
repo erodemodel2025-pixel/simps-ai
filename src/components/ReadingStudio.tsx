@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { BookOpen, CheckCircle2, FileSearch, HelpCircle, Loader2, Volume2, XCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, CheckCircle2, FileSearch, HelpCircle, Loader2, Pause, Play, Square, Volume2, XCircle } from 'lucide-react';
 import { decodeParagraphApi, generateReadingApi } from '../lib/api';
 import { playSoundCue } from '../lib/soundFeedback';
-import { isSpeechSupported, speakText } from '../lib/speech';
+import { isSpeechSupported, pauseSpeaking, resumeSpeaking, speakText, stopSpeaking } from '../lib/speech';
 import type { ParagraphDecodeResult, ReadingPassageResult, StudentLevel } from '../shared/types';
 import { AnimeEnvironmentLayer, SimpsEmptyState, SimpsLoadingState } from './AnimeEnvironments';
 import { MascotTeachingPanel } from './AnimeMascotSystem';
@@ -10,12 +10,17 @@ import { MascotTeachingPanel } from './AnimeMascotSystem';
 interface ReadingStudioProps {
   level: StudentLevel;
   onReadingCompleted: () => void;
+  onOpenWordExplorer?: (word: string) => void;
 }
 
 const SAMPLE_PARAGRAPH =
   'Resilient learners do not avoid mistakes; instead, they treat every error as a clue that guides them toward mastery. Although reading unfamiliar academic texts can feel overwhelming at first, breaking complex sentences into smaller ideas makes comprehension clear and rewarding.';
 
-export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCompleted }) => {
+export const ReadingStudio: React.FC<ReadingStudioProps> = ({
+  level,
+  onReadingCompleted,
+  onOpenWordExplorer,
+}) => {
   const [tab, setTab] = useState<'comprehension' | 'decoder'>('comprehension');
 
   // Reading Comprehension state
@@ -34,6 +39,34 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
   const [decoded, setDecoded] = useState<ParagraphDecodeResult | null>(null);
   const [decodeLoading, setDecodeLoading] = useState(false);
   const [decodeError, setDecodeError] = useState('');
+  const [readingAudioState, setReadingAudioState] = useState<'idle' | 'playing' | 'paused'>('idle');
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
+
+  const handleToggleReadingAudio = () => {
+    if (!passageData) return;
+    if (readingAudioState === 'playing') {
+      pauseSpeaking();
+      setReadingAudioState('paused');
+      return;
+    }
+    if (readingAudioState === 'paused') {
+      resumeSpeaking();
+      setReadingAudioState('playing');
+      return;
+    }
+    setReadingAudioState('playing');
+    void speakText(passageData.passage, {
+      rate: 'normal',
+      onPauseChange: (p) => setReadingAudioState(p ? 'paused' : 'playing'),
+      onEnd: () => setReadingAudioState('idle'),
+      onError: () => setReadingAudioState('idle'),
+    });
+  };
 
   const handleGenerateReading = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -270,15 +303,45 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
                       {passageData.title}
                     </h2>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => speakText(passageData.passage, { rate: 'normal' })}
-                    disabled={!isSpeechSupported()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--cat-speaking)] disabled:opacity-50"
-                  >
-                    <Volume2 className="h-4 w-4" />
-                    <span>Read Aloud</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleToggleReadingAudio}
+                      disabled={!isSpeechSupported()}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--cat-speaking)] disabled:opacity-50"
+                    >
+                      {readingAudioState === 'playing' ? (
+                        <>
+                          <Pause className="h-4 w-4" />
+                          <span>Pause</span>
+                        </>
+                      ) : readingAudioState === 'paused' ? (
+                        <>
+                          <Play className="h-4 w-4" />
+                          <span>Resume</span>
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="h-4 w-4" />
+                          <span>Read Aloud</span>
+                        </>
+                      )}
+                    </button>
+                    {readingAudioState !== 'idle' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopSpeaking();
+                          setReadingAudioState('idle');
+                        }}
+                        aria-label="Stop reading aloud"
+                        className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-2 text-xs font-semibold text-[var(--text-secondary)]"
+                      >
+                        <Square className="h-3.5 w-3.5 fill-current" />
+                        <span>Stop</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <p className="text-base text-[var(--text-primary)] leading-relaxed whitespace-pre-line max-w-[65ch]">
@@ -293,9 +356,24 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       {passageData.keyVocabulary.map((kv, i) => (
                         <div key={i} className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] p-3">
-                          <p className="text-sm font-bold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
-                            {kv.word}
-                          </p>
+                          <div className="flex items-center justify-between gap-2">
+                            {onOpenWordExplorer ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playSoundCue('tap');
+                                  onOpenWordExplorer(kv.word);
+                                }}
+                                className="text-sm font-bold text-[var(--accent-primary)] dark:text-[#C4B5FD] hover:underline text-left"
+                              >
+                                {kv.word} →
+                              </button>
+                            ) : (
+                              <p className="text-sm font-bold text-[var(--accent-primary)] dark:text-[#C4B5FD]">
+                                {kv.word}
+                              </p>
+                            )}
+                          </div>
                           <p className="text-xs text-[var(--text-secondary)] mt-0.5">{kv.meaning}</p>
                           <p className="font-tamil text-xs font-medium text-[var(--text-primary)] mt-0.5">
                             {kv.tamilMeaning}
@@ -503,7 +581,21 @@ export const ReadingStudio: React.FC<ReadingStudioProps> = ({ level, onReadingCo
                       <div className="flex flex-wrap gap-3 pt-1 text-xs">
                         {s.difficultVocabulary.map((dv, idx) => (
                           <span key={idx} className="text-[var(--text-secondary)]">
-                            <strong className="text-[var(--text-primary)]">{dv.word}</strong>: {dv.meaning} (
+                            {onOpenWordExplorer ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playSoundCue('tap');
+                                  onOpenWordExplorer(dv.word);
+                                }}
+                                className="font-bold text-[var(--accent-primary)] hover:underline"
+                              >
+                                {dv.word}
+                              </button>
+                            ) : (
+                              <strong className="text-[var(--text-primary)]">{dv.word}</strong>
+                            )}
+                            : {dv.meaning} (
                             <span className="font-tamil">{dv.tamilMeaning}</span>)
                           </span>
                         ))}

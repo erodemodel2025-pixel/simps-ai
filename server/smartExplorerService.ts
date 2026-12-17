@@ -13,6 +13,8 @@ import { evaluateMoreToKnow } from './agents/moreToKnowAgent.ts';
 import { buildPronunciationDossier } from './agents/pronunciationAgent.ts';
 import { finalizeAndAuditDossier } from './agents/qaAgent.ts';
 import {
+  detectGrammarErrorQuery,
+  detectPhraseSituationQuery,
   discoverReverseCandidates,
   matchCuratedReverseConcept,
   parseComparisonQuery,
@@ -41,9 +43,20 @@ import {
   fetchDatamuseWords,
   fetchFastDictionaryCore,
   fetchWiktionaryDetails,
+  filterCleanSynonyms,
 } from './dictionaryService.ts';
-import { classifySmartQueryWithAi, compareWords, isAiQuotaAvailable } from './geminiService.ts';
-import { buildConceptualVisualItems } from './imageService.ts';
+import {
+  classifySmartQueryWithAi,
+  compareWords,
+  correctGrammar,
+  enhanceWordInsight,
+  isAiQuotaAvailable,
+} from './geminiService.ts';
+import {
+  buildDeterministicEnhanceInsight,
+  runDeterministicGrammarCheck,
+} from './fallbacks.ts';
+import { buildConceptualVisualItems, mapSvgTopicToMotif } from './imageService.ts';
 import {
   extractContextualDisambiguation,
   prioritizeContextualSenses,
@@ -237,7 +250,8 @@ async function resolveStageADossier(
     };
   }
 
-  const wordCacheHit = getCachedVocabularyEntry(normalizeWordCacheKey(clean));
+  const senseContextKey = options.contextClue || options.domainLabel || options.expectedPos;
+  const wordCacheHit = getCachedVocabularyEntry(normalizeWordCacheKey(clean, senseContextKey));
   if (wordCacheHit?.dossier) {
     let d = options.matchReason
       ? { ...wordCacheHit.dossier, matchReason: options.matchReason }
@@ -333,38 +347,13 @@ async function resolveStageADossier(
   });
   const exampleMs = Date.now() - tExStart;
 
-  const visualPlan = planVisualSearch({
-    word: full.word,
-    partOfSpeech: full.primaryPos,
-    intendedMeaning: full.shortDefinition,
-  });
-
-  const conceptualItems = buildConceptualVisualItems([
-    {
-      id: `concept-${cleanLower}`,
-      title: full.word,
-      visualConcept: visualPlan.visualConcept,
-      englishCaption: full.shortDefinition,
-      tamilCaption: verifiedTamil.tamilMeaning,
-      motif: 'idea',
-      accentColor: '#6D28D9',
-    },
-  ]);
-
-  // Fast <2ms disk visual library check — never performs blocking network image scans in Stage A!
-  const libraryVisuals = loadVerifiedLibraryVisuals(full.word);
-  const images =
-    libraryVisuals && libraryVisuals.items.length > 0
-      ? [...libraryVisuals.items, ...conceptualItems].slice(0, 4)
-      : conceptualItems;
-
   const primaryDefClean = full.shortDefinition.trim().toLowerCase().replace(/[.]+$/, '');
   const seenMeanings = new Set<string>();
   const rawMultipleMeanings =
     curated?.multipleMeanings && curated.multipleMeanings.length > 0
       ? curated.multipleMeanings
       : full.allPartsOfSpeech.flatMap((group) =>
-          group.definitions.slice(0, 2).map((def, idx) => ({
+          group.definitions.slice(0, 6).map((def, idx) => ({
             senseLabel: `${group.partOfSpeech} #${idx + 1}`,
             partOfSpeech: group.partOfSpeech,
             englishMeaning: def.definition,
@@ -376,11 +365,11 @@ async function resolveStageADossier(
           }))
         );
 
-  const multipleMeanings = rawMultipleMeanings.filter((m) => {
+  const uniqueAllMeanings = rawMultipleMeanings.filter((m) => {
     const norm = m.englishMeaning.trim().toLowerCase().replace(/[.]+$/, '');
     if (!norm || seenMeanings.has(norm)) return false;
     seenMeanings.add(norm);
-    return curated?.multipleMeanings?.length ? true : norm !== primaryDefClean;
+    return true;
   });
 
   let selectedPrimaryMeaning = full.shortDefinition;
@@ -388,11 +377,8 @@ async function resolveStageADossier(
   let selectedPrimaryTamil = verifiedTamil.tamilMeaning;
   let contextClarification = '';
 
-  const { matchedSense: matchingSense, orderedMeanings } = prioritizeContextualSenses(
-    multipleMeanings,
-    options.contextClue,
-    options.expectedPos
-  );
+  const { matchedSense: matchingSense, orderedMeanings: rankedAllMeanings } =
+    prioritizeContextualSenses(uniqueAllMeanings, options.contextClue, options.expectedPos);
   if (matchingSense) {
     selectedPrimaryMeaning = matchingSense.englishMeaning;
     selectedPrimaryPos = matchingSense.partOfSpeech || full.primaryPos;
@@ -401,7 +387,43 @@ async function resolveStageADossier(
       options.matchReason ||
       `Prioritized the "${matchingSense.senseLabel}" meaning matching your context clue ("${options.contextClue}").`;
   }
+  const activeDefClean = selectedPrimaryMeaning.trim().toLowerCase().replace(/[.]+$/, '');
+  const orderedMeanings = curated?.multipleMeanings?.length
+    ? rankedAllMeanings
+    : rankedAllMeanings.filter((m) => m.englishMeaning.trim().toLowerCase().replace(/[.]+$/, '') !== (matchingSense ? activeDefClean : primaryDefClean));
   const orderedPosGroups = reorderPosGroupsByContext(full.allPartsOfSpeech, selectedPrimaryPos);
+
+  const visualPlan = planVisualSearch({
+    word: full.word,
+    partOfSpeech: selectedPrimaryPos,
+    intendedMeaning: selectedPrimaryMeaning,
+  });
+
+  const conceptualItems = buildConceptualVisualItems([
+    {
+      id: `concept-${cleanLower}`,
+      title: full.word,
+      visualConcept: visualPlan.visualConcept,
+      englishCaption: selectedPrimaryMeaning,
+      tamilCaption: selectedPrimaryTamil,
+      motif: mapSvgTopicToMotif(visualPlan.svgTopic),
+      accentColor: '#6D28D9',
+    },
+  ]);
+
+  // Fast <2ms disk visual library check — never performs blocking network image scans in Stage A!
+  const libraryVisuals = loadVerifiedLibraryVisuals(full.word, selectedPrimaryMeaning, selectedPrimaryPos);
+  const images =
+    libraryVisuals && libraryVisuals.items.length > 0
+      ? [...libraryVisuals.items, ...conceptualItems].slice(0, 4)
+      : conceptualItems;
+
+  const cleanFilteredSyns = filterCleanSynonyms(
+    full.synonyms,
+    full.word,
+    selectedPrimaryPos,
+    selectedPrimaryMeaning
+  );
 
   const contextualMeanings = deriveContextualMeanings(
     full.word,
@@ -409,8 +431,8 @@ async function resolveStageADossier(
     selectedPrimaryMeaning,
     selectedPrimaryTamil,
     examples[0]?.sentence || full.example || '',
-    multipleMeanings,
-    full.synonyms
+    orderedMeanings,
+    cleanFilteredSyns
   );
   const wordFamilyList = curated?.wordFamily || [];
   const derivedWords = Array.from(
@@ -485,7 +507,7 @@ async function resolveStageADossier(
     multipleMeanings: orderedMeanings,
     allPartsOfSpeech: orderedPosGroups,
     contextualMeanings,
-    synonyms: full.synonyms.slice(0, 8).map((s) => ({
+    synonyms: cleanFilteredSyns.slice(0, 8).map((s) => ({
       word: s,
       englishMeaning: `Related synonym of ${full.word}`,
       tamilMeaning: TAMIL_LEXICON_MAP.get(s.toLowerCase())?.tamil || '',
@@ -548,6 +570,12 @@ async function resolveStageADossier(
 
   partialDossier.moreToKnow = evaluateMoreToKnow(partialDossier);
   const audited = finalizeAndAuditDossier(partialDossier);
+  setCachedVocabularyDossier({
+    word: clean,
+    dossier: audited,
+    enrichmentComplete: Boolean(curated && curated.examples.length >= 3),
+    contextKey: senseContextKey,
+  });
   persistExplorationToDictionaryDb(audited);
 
   return {
@@ -624,11 +652,14 @@ export async function runSmartExploreSearch(
   const query = rawQuery.trim();
   const hasTamil = hasTamilCharacters(query);
 
-  const cacheQueryKey = explicitContext ? `${query}::${explicitContext}` : query;
+  const extractedContextEarly = extractContextClueQuery(query);
+  const effectiveContextKey = explicitContext || extractedContextEarly?.contextClue;
 
-  // Layer 2/3 Query Cache Check (<2ms)
+  // Layer 2/3 Query Cache Check (<2ms, strictly isolated by explicit or detected sense context)
   const tCacheStart = Date.now();
-  const queryCacheHit = getCachedVocabularyEntry(normalizeQueryCacheKey(cacheQueryKey, level));
+  const queryCacheHit = getCachedVocabularyEntry(
+    normalizeQueryCacheKey(query, level, effectiveContextKey)
+  );
   const cacheMs = Date.now() - tCacheStart;
 
   if (queryCacheHit?.smartResult && queryCacheHit.verificationStatus === 'verified') {
@@ -651,7 +682,8 @@ export async function runSmartExploreSearch(
       initialResponseMs: initialMs,
       cacheHit: true,
       providerTimeout: false,
-      hasEmptyCoreField: !hit.primaryWord?.englishMeaning && !hit.comparison,
+      hasEmptyCoreField:
+        !hit.primaryWord?.englishMeaning && !hit.comparison && !hit.grammarCorrection,
       failed: false,
     });
     return {
@@ -731,11 +763,20 @@ export async function runSmartExploreSearch(
         payload.primaryWord &&
           (!payload.primaryWord.englishMeaning || !payload.primaryWord.tamilMeaning)
       ),
-      failed: !payload.primaryWord && !payload.comparison && payload.intent !== 'spelling_suggestion',
+      failed:
+        !payload.primaryWord &&
+        !payload.comparison &&
+        !payload.grammarCorrection &&
+        payload.intent !== 'spelling_suggestion',
     });
 
-    if (payload.primaryWord || payload.comparison) {
-      setCachedSmartQueryResult({ query, level, result: fullResult });
+    if (payload.primaryWord || payload.comparison || payload.grammarCorrection) {
+      setCachedSmartQueryResult({
+        query,
+        level,
+        result: fullResult,
+        contextKey: effectiveContextKey,
+      });
     }
     return fullResult;
   };
@@ -785,6 +826,99 @@ export async function runSmartExploreSearch(
       {
         dictionaryMs: primaryResolved.dictionaryMs,
         reverseMs: 0,
+        tamilMs: primaryResolved.tamilMs,
+        exampleMs: primaryResolved.exampleMs,
+        pronunciationMs: primaryResolved.pronunciationMs,
+        cacheHit: primaryResolved.cacheHit,
+        timedOut: primaryResolved.timedOut,
+      }
+    );
+  }
+
+  // 1b. Broken Grammar Sentence Auto-Routing ("He go to school yesterday")
+  if (detectGrammarErrorQuery(query)) {
+    let grammarCorrection = null;
+    if (isAiQuotaAvailable()) {
+      try {
+        grammarCorrection = await correctGrammar(query, 'correct', level);
+      } catch {
+        grammarCorrection = null;
+      }
+    }
+    if (!grammarCorrection) {
+      grammarCorrection = runDeterministicGrammarCheck(query, 'correct', level);
+    }
+
+    return finalizeResponse(
+      {
+        query,
+        intent: 'grammar_check',
+        intentSummary: 'Grammar check & natural correction',
+        relevanceLabel: 'Best match',
+        primaryWord: null,
+        alternatives: [],
+        grammarCorrection,
+        understanding,
+        stage: 'complete',
+        enrichmentPending: false,
+        visualsPending: false,
+      },
+      {
+        dictionaryMs: 0,
+        reverseMs: 0,
+        tamilMs: 1,
+        exampleMs: 0,
+        pronunciationMs: 0,
+        cacheHit: false,
+        timedOut: false,
+      }
+    );
+  }
+
+  // 1c. Feeling / Conversational Expression Alternatives Auto-Routing ("I feel nervous", "How do I say sorry politely")
+  const phraseSituation = detectPhraseSituationQuery(query);
+  if (phraseSituation) {
+    let phraseAlternatives = null;
+    if (isAiQuotaAvailable()) {
+      try {
+        phraseAlternatives = await enhanceWordInsight('upgrade', query, level);
+      } catch {
+        phraseAlternatives = null;
+      }
+    }
+    if (!phraseAlternatives) {
+      phraseAlternatives = buildDeterministicEnhanceInsight('upgrade', query);
+    }
+
+    const primaryResolved = await resolveStageADossier(phraseSituation.focusWord, level, {
+      matchReason: `Expression alternatives & nuanced upgrades for "${query}".`,
+    });
+    const alts: SmartAlternativeWord[] = (phraseAlternatives.alternatives || []).map((alt) => ({
+      word: alt.word,
+      tamilMeaning: alt.tamilMeaning,
+      differenceNote: `${alt.tone}: ${alt.whenToUse}`,
+    }));
+
+    return finalizeResponse(
+      {
+        query,
+        intent: 'phrase_alternatives',
+        intentSummary: 'Natural expression alternatives & nuance upgrades',
+        relevanceLabel: 'Best match',
+        primaryWord: primaryResolved.dossier,
+        alternatives: alts,
+        phraseAlternatives,
+        understanding,
+        stage:
+          primaryResolved.needsExampleUpgrade || primaryResolved.needsVisualLookup
+            ? 'essential'
+            : 'complete',
+        enrichmentPending: primaryResolved.needsExampleUpgrade,
+        visualsPending: primaryResolved.needsVisualLookup,
+      },
+      {
+        dictionaryMs: primaryResolved.dictionaryMs,
+        reverseMs: 1,
         tamilMs: primaryResolved.tamilMs,
         exampleMs: primaryResolved.exampleMs,
         pronunciationMs: primaryResolved.pronunciationMs,
@@ -872,7 +1006,7 @@ export async function runSmartExploreSearch(
           visualConcept: idiomVisualPlan.visualConcept,
           englishCaption: matchedIdiom.summary,
           tamilCaption: tamilRes.tamilMeaning,
-          motif: 'idea',
+          motif: mapSvgTopicToMotif(idiomVisualPlan.svgTopic),
           accentColor: '#6D28D9',
         },
       ]),
@@ -1343,6 +1477,7 @@ export async function runStageBVisuals(options: {
   tamilMeaning?: string;
   concepts?: string[];
   allowAiGeneration?: boolean;
+  contextKey?: string;
 }): Promise<StageVisualsResult> {
   const result = await resolveVisualIntelligence(options);
 
@@ -1352,7 +1487,9 @@ export async function runStageBVisuals(options: {
     totalEnrichmentMs: result.timingMs.totalMs,
   });
 
-  const cachedEntry = getCachedVocabularyEntry(normalizeWordCacheKey(options.word));
+  const cachedEntry = getCachedVocabularyEntry(
+    normalizeWordCacheKey(options.word, options.contextKey)
+  );
   if (cachedEntry?.dossier && result.images.length > 0) {
     const updatedDossier = finalizeAndAuditDossier({
       ...cachedEntry.dossier,
@@ -1362,6 +1499,7 @@ export async function runStageBVisuals(options: {
       word: options.word,
       dossier: updatedDossier,
       enrichmentComplete: cachedEntry.enrichmentComplete,
+      contextKey: options.contextKey,
     });
     persistExplorationToDictionaryDb(updatedDossier);
   }

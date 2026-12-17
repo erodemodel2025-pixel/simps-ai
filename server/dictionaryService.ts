@@ -550,6 +550,10 @@ export const CURATED_ROOTS: ResearchSpecialEntry[] = [
 
 export const CURATED_IDIOMS: ResearchSpecialEntry[] = [
   { term: 'Break the ice', category: 'idioms', summary: 'To ease tension or start friendly conversation in a quiet group.', detail: 'Originally referred to ships clearing frozen channels for others to follow.', example: 'A quick riddle helped break the ice on the first day.', tamilMeaning: 'தயக்கத்தை நீக்கிப் பேச்சைத் தொடங்குதல்', metaTag: 'Idiom' },
+  { term: 'Under the weather', category: 'idioms', summary: 'Feeling slightly unwell, tired, or out of sorts rather than seriously ill.', detail: 'Originally a nautical phrase for sailors retreating below deck during rough seas.', example: 'I am feeling a bit under the weather today, so I will rest early.', tamilMeaning: 'உடல்நலக் குறைவாக / சற்றுச் சோர்வாக உணர்தல்', metaTag: 'Idiom' },
+  { term: 'Piece of cake', category: 'idioms', summary: 'A task that is remarkably easy and effortless to complete.', detail: 'Mid-20th-century everyday idiom comparing an easy task to enjoying cake.', example: 'With regular practice, that grammar quiz was a piece of cake.', tamilMeaning: 'மிகவும் எளிதான செயல்', metaTag: 'Idiom' },
+  { term: 'Burn the midnight oil', category: 'idioms', summary: 'Work, read, or study late into the night.', detail: 'Dates back to when oil lamps lit desks before electricity.', example: 'Students often burn the midnight oil the week before final exams.', tamilMeaning: 'இரவு வெகுநேரம் வரை கண்விழித்துப் படித்தல் / உழைத்தல்', metaTag: 'Idiom' },
+  { term: 'Spill the beans', category: 'idioms', summary: 'Accidentally or prematurely reveal a secret.', detail: 'Associated with ancient Greek voting jars using colored beans.', example: 'Wait until the surprise party before anyone spills the beans!', tamilMeaning: 'இரகசியத்தைத் தவறுதலாக வெளிப்படுத்துதல்', metaTag: 'Idiom' },
   { term: 'Once in a blue moon', category: 'idioms', summary: 'Happening very rarely or almost never.', detail: 'Refers to the rare second full moon within a single calendar month.', example: 'She visits the countryside once in a blue moon.', tamilMeaning: 'மிக அரிதாக நிகழ்வது', metaTag: 'Idiom' },
   { term: 'Read between the lines', category: 'idioms', summary: 'Understand a hidden or implied meaning beyond the literal words.', detail: 'Derived from secret correspondence techniques.', example: 'If you read between the lines, you can sense his hesitation.', tamilMeaning: 'மறைபொருளைப் புரிந்துகொள்ளுதல்', metaTag: 'Idiom' },
   { term: 'Bite the bullet', category: 'idioms', summary: 'Face an unavoidable, difficult task with courage and resolve.', detail: 'Commonly used in formal and everyday commentary alike.', example: 'We decided to bite the bullet and rewrite the entire draft.', tamilMeaning: 'துணிந்து கடினமான முடிவை ஏற்றல்', metaTag: 'Idiom' },
@@ -694,10 +698,66 @@ export async function fetchDatamuseWords(
   }
 }
 
+export function filterCleanSynonyms(
+  rawSynonyms: string[],
+  headword: string,
+  pos = '',
+  definition = ''
+): string[] {
+  const cleanHead = headword.trim().toLowerCase();
+  const posLower = pos.trim().toLowerCase();
+  const defLower = definition.trim().toLowerCase();
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const raw of rawSynonyms) {
+    const candidate = (raw || '').trim();
+    const low = candidate.toLowerCase();
+    if (!low || low.length < 2) continue;
+    if (low === cleanHead) continue;
+    if (seen.has(low)) continue;
+    if (/https?:\/\/|[0-9_=*@#]/.test(low)) continue;
+    // Reject clumsy long gloss fragments masquerading as synonyms
+    if (candidate.split(/\s+/).length > 3) continue;
+    // Reject trivial inflectional echoes of short base words (e.g. dogs / dogged for dog)
+    if (
+      cleanHead.length >= 3 &&
+      (low === `${cleanHead}s` || low === `${cleanHead}es` || low === `${cleanHead}ed` || low === `${cleanHead}ing`)
+    ) {
+      continue;
+    }
+    // Sense/POS guardrails against noisy external thesaurus leakage
+    if (
+      cleanHead === 'dog' &&
+      posLower.includes('noun') &&
+      /^(follow|chase|pursue|trail|track|hound\s+down|badger|harass|tail|tag)$/i.test(low)
+    ) {
+      continue;
+    }
+    if (
+      cleanHead === 'apple' &&
+      !/company|tech|computer|brand/.test(defLower) &&
+      /^(mac|macintosh|iphone|ipad|tech|cupertino)$/i.test(low)
+    ) {
+      continue;
+    }
+    if (
+      cleanHead === 'bank' &&
+      /money|financial|deposit|loan/.test(defLower) &&
+      /^(shore|riverbank|slope|embankment|coast)$/i.test(low)
+    ) {
+      continue;
+    }
+    seen.add(low);
+    out.push(candidate);
+  }
+  return out;
+}
+
 /**
  * General Sense-Selection & POS Prioritization Engine.
- * Prevents niche/specialized noun definitions (e.g., Free Dictionary API placing
- * "creative (noun): A person directly involved in a creative marketing process" before adjective)
+ * Ensures everyday primary senses win #1 (e.g. "dog" = domesticated mammal pet rather than rare verb "follow annoyingly")
+ * while preventing niche/specialized noun definitions (e.g., "creative (noun): A person directly involved in a creative marketing process")
  * from overriding broad everyday English meanings.
  */
 export function selectBestPrimarySense(
@@ -717,44 +777,67 @@ export function selectBestPrimarySense(
     return { orderedGroups: [], primaryPos: 'word', primaryDef: null };
   }
 
-  const scoreDefinition = (pos: string, defText: string, hasExample: boolean): number => {
+  const scoreDefinition = (
+    pos: string,
+    defText: string,
+    hasExample: boolean,
+    groupIdx: number
+  ): number => {
     const lowerPos = pos.toLowerCase().trim();
     const lowerDef = defText.toLowerCase();
-    let score = 50;
+    let score = 50 + Math.max(0, 8 - groupIdx * 4);
 
-    // Penalize niche/jargon/archaic/specialized senses so everyday meaning wins first
+    // Penalize niche/jargon/archaic/specialized/secondary harassing-verb senses
     if (
       /\b(marketing|advertising|agency|slang|archaic|obsolete|heraldry|dialect|baseball|cricket|nautical|law|computing|dated|vulgar|derogatory|humorous)\b/i.test(
         lowerDef
       )
     ) {
-      score -= 40;
+      score -= 42;
     }
     if (/^a person directly involved in\b/i.test(lowerDef)) {
-      score -= 45;
+      score -= 55;
     }
     if (/\b(plural of|alternative spelling|alternative form|archaic form|past tense of)\b/i.test(lowerDef)) {
-      score -= 50;
+      score -= 55;
+    }
+    if (
+      lowerPos === 'verb' &&
+      /\b(in an annoying way|to follow persistently|to pursue with the intent|to harass|to badger|to fasten with a)\b/i.test(
+        lowerDef
+      )
+    ) {
+      score -= 42;
     }
 
-    // Broad everyday POS weighting (adjective/verb/core noun slightly favored over specialized nominalizations)
+    // Boost concrete everyday animal/fruit/object/person core noun definitions
+    if (
+      lowerPos === 'noun' &&
+      /\b(domesticated|mammal|animal|pet|four-legged|canine|feline|fruit|tree|plant|flower|vehicle|building|furniture|instrument|device|printed|written pages|season|body of water|person who)\b/i.test(
+        lowerDef
+      )
+    ) {
+      score += 18;
+    }
+
+    // Broad everyday POS weighting
     if (lowerPos === 'adjective') score += 14;
-    else if (lowerPos === 'verb') score += 10;
-    else if (lowerPos === 'noun') score += 6;
+    else if (lowerPos === 'verb') score += 8;
+    else if (lowerPos === 'noun') score += 9;
     else if (lowerPos === 'adverb') score += 4;
 
     if (hasExample) score += 6;
-    if (defText.length >= 20 && defText.length <= 160) score += 6;
+    if (defText.length >= 20 && defText.length <= 165) score += 6;
 
     return score;
   };
 
   const scoredGroups = allPartsOfSpeech
-    .map((group) => {
+    .map((group, groupIdx) => {
       const scoredDefs = [...group.definitions]
         .map((def, idx) => ({
           def,
-          score: scoreDefinition(group.partOfSpeech, def.definition, Boolean(def.example)) - idx * 2,
+          score: scoreDefinition(group.partOfSpeech, def.definition, Boolean(def.example), groupIdx) - idx * 2,
         }))
         .sort((a, b) => b.score - a.score);
 
@@ -1400,6 +1483,9 @@ export async function fetchFastDictionaryCore(
   const syllables =
     exactMatchDm?.numSyllables || Math.max(1, (clean.match(/[aeiouy]+/gi) || []).length);
 
+  const resolvedPrimaryPos = primaryPos || extractPosFromTags(exactMatchDm?.tags)[0] || 'word';
+  const resolvedShortDef = primaryDef?.definition || dmDefFallback || '';
+
   const out: FullExternalDictionaryData = {
     word: fdEntries[0]?.word || word.trim(),
     phonetic: phonetic || ipa,
@@ -1411,10 +1497,10 @@ export async function fetchFastDictionaryCore(
     attributionText: sources.length > 0 ? `Verified External Dictionary (${sources.join(' & ')})` : 'SIMPS AI Core Corpus',
     syllables,
     allPartsOfSpeech: orderedGroups,
-    primaryPos: primaryPos || extractPosFromTags(exactMatchDm?.tags)[0] || 'word',
-    shortDefinition: primaryDef?.definition || dmDefFallback || '',
+    primaryPos: resolvedPrimaryPos,
+    shortDefinition: resolvedShortDef,
     example: primaryDef?.example || '',
-    synonyms: Array.from(synSet).filter((s) => s.toLowerCase() !== clean).slice(0, 12),
+    synonyms: filterCleanSynonyms(Array.from(synSet), clean, resolvedPrimaryPos, resolvedShortDef).slice(0, 12),
     antonyms: Array.from(antSet).filter((a) => a.toLowerCase() !== clean).slice(0, 8),
     relatedWords: [],
     rhymes: [],
@@ -1591,7 +1677,12 @@ export async function fetchFullDictionaryData(word: string): Promise<FullExterna
     primaryPos: primaryPos || curated?.pos || extractPosFromTags(exactMatchDm?.tags)[0] || 'word',
     shortDefinition,
     example,
-    synonyms: Array.from(synSet).filter((s) => s.toLowerCase() !== clean).slice(0, 15),
+    synonyms: filterCleanSynonyms(
+      Array.from(synSet),
+      clean,
+      primaryPos || curated?.pos || 'word',
+      shortDefinition
+    ).slice(0, 15),
     antonyms: Array.from(antSet).filter((a) => a.toLowerCase() !== clean).slice(0, 10),
     relatedWords: dmTrg.map((w) => w.word).filter((r) => r.toLowerCase() !== clean).slice(0, 12),
     rhymes: dmRhy.map((w) => w.word).slice(0, 10),

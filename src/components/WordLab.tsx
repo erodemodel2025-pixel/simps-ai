@@ -289,7 +289,11 @@ export const WordLab: React.FC<WordLabProps> = ({
         />
       )}
       {activeTool === 'reading' && (
-        <ReadingStudio level={level} onReadingCompleted={onReadingCompleted} />
+        <ReadingStudio
+          level={level}
+          onReadingCompleted={onReadingCompleted}
+          onOpenWordExplorer={onOpenWordExplorer}
+        />
       )}
       {activeTool === 'writing' && <CreativeWritingStudio level={level} />}
       {activeTool === 'trainer' && (

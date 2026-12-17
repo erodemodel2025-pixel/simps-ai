@@ -1,7 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Search, Volume2, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Bookmark,
+  BookmarkCheck,
+  Calendar,
+  ChevronDown,
+  Search,
+  Share2,
+  Volume2,
+  X,
+} from 'lucide-react';
 import { DAILY_FEATURED_WORDS } from '../data/wordassicData';
-import { fetchAutocompleteItemsApi } from '../lib/api';
+import {
+  fetchAutocompleteItemsApi,
+  fetchDailyWordApi,
+  type DailyWordResponse,
+} from '../lib/api';
 import { resolveCuratedSemanticAsset, SEMANTIC_GENERATED_ASSETS } from '../lib/semanticImageAssets';
 import { playSoundCue } from '../lib/soundFeedback';
 import { isSpeechSupported, playAudioOrSpeak } from '../lib/speech';
@@ -14,6 +28,16 @@ interface HomePageProps {
   onExploreInput: (query: string) => void;
   onOpenRoute: (route: AppRoute) => void;
   onOpenLabTool: (tool: LabToolId) => void;
+  isSavedWord?: (word: string) => boolean;
+  onSaveWord?: (card: {
+    word: string;
+    partOfSpeech: string;
+    englishMeaning: string;
+    tamilMeaning: string;
+    ipa: string;
+    exampleSentence?: string;
+    category?: string;
+  }) => void;
 }
 
 const HOME_QUERY_EXAMPLES = [
@@ -71,6 +95,8 @@ export const HomePage: React.FC<HomePageProps> = ({
   onExploreInput,
   onOpenRoute,
   onOpenLabTool,
+  isSavedWord,
+  onSaveWord,
 }) => {
   const [query, setQuery] = useState('');
   const [autocompleteItems, setAutocompleteItems] = useState<AutocompleteSuggestionItem[]>([]);
@@ -79,23 +105,88 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const [error, setError] = useState('');
   const [plateStage, setPlateStage] = useState<'primary' | 'server' | 'inline'>('primary');
+  const [dailyData, setDailyData] = useState<DailyWordResponse | null>(null);
+  const [dailyHistoryOpen, setDailyHistoryOpen] = useState(false);
+  const [dailyShared, setDailyShared] = useState(false);
+  const [dailyVisualFailed, setDailyVisualFailed] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const searchFormRef = useRef<HTMLFormElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const dayIndex =
-    (Number(new Date().toISOString().slice(0, 10).replace(/-/g, '')) || 0) %
-    DAILY_FEATURED_WORDS.length;
-  const wordOfDay = DAILY_FEATURED_WORDS[dayIndex];
+  const todayLocalKey = useMemo(() => {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }, []);
+
+  const fallbackDayIndex =
+    (Number(todayLocalKey.replace(/-/g, '')) || 0) % DAILY_FEATURED_WORDS.length;
+  const fallbackWordOfDay = DAILY_FEATURED_WORDS[fallbackDayIndex];
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchDailyWordApi(todayLocalKey)
+      .then((res) => {
+        if (!cancelled && res?.entry?.word) {
+          setDailyData(res);
+          setDailyVisualFailed(false);
+        }
+      })
+      .catch(() => {
+        // Fallback specimen remains visible offline
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [todayLocalKey]);
+
+  const wordOfDay = useMemo(() => {
+    if (dailyData?.entry) {
+      return dailyData.entry;
+    }
+    return {
+      dateKey: todayLocalKey,
+      word: fallbackWordOfDay.word,
+      partOfSpeech: fallbackWordOfDay.partOfSpeech,
+      phonetic: fallbackWordOfDay.phonetic,
+      ipa: fallbackWordOfDay.phonetic,
+      meaning: fallbackWordOfDay.definition,
+      tamilMeaning: fallbackWordOfDay.tamilMeaning,
+      exampleSentence: '',
+      exampleTamil: '',
+      synonyms: [] as string[],
+      antonyms: [] as string[],
+      visualUrl: `/api/visuals/plate?word=${encodeURIComponent(fallbackWordOfDay.word)}&caption=${encodeURIComponent(fallbackWordOfDay.definition.slice(0, 88))}`,
+      visualCaption: fallbackWordOfDay.definition,
+      createdAt: Date.now(),
+    };
+  }, [dailyData, todayLocalKey, fallbackWordOfDay]);
+
+  const dailyHistory = useMemo(
+    () =>
+      (dailyData?.history || []).filter(
+        (h) => h.dateKey !== wordOfDay.dateKey || h.word.toLowerCase() !== wordOfDay.word.toLowerCase()
+      ),
+    [dailyData, wordOfDay]
+  );
 
   const featuredPlate = useMemo(() => {
-    const matched = resolveCuratedSemanticAsset(wordOfDay.word, wordOfDay.definition);
+    const matched = resolveCuratedSemanticAsset(wordOfDay.word, wordOfDay.meaning);
     if (matched?.imageUrl) {
       return {
         imageUrl: matched.imageUrl,
         word: wordOfDay.word,
-        caption: matched.englishCaption || wordOfDay.definition,
+        caption: matched.englishCaption || wordOfDay.meaning,
+      };
+    }
+    if (wordOfDay.visualUrl) {
+      return {
+        imageUrl: wordOfDay.visualUrl,
+        word: wordOfDay.word,
+        caption: wordOfDay.visualCaption || wordOfDay.meaning,
       };
     }
     const petrichorAsset = resolveCuratedSemanticAsset('petrichor');
@@ -107,6 +198,27 @@ export const HomePage: React.FC<HomePageProps> = ({
         'The earthy scent rising when rain falls upon warm dry stone.',
     };
   }, [wordOfDay]);
+
+  const isDailySaved = Boolean(isSavedWord?.(wordOfDay.word));
+
+  const handleShareDailyWord = async () => {
+    const summary = `SIMPS AI Word of the Day (${wordOfDay.dateKey}): ${wordOfDay.word} (${wordOfDay.ipa || wordOfDay.phonetic}) — ${wordOfDay.meaning} | ${wordOfDay.tamilMeaning}`;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({
+          title: `Word of the Day: ${wordOfDay.word}`,
+          text: summary,
+        });
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(summary);
+      }
+      playSoundCue('tap');
+      setDailyShared(true);
+      window.setTimeout(() => setDailyShared(false), 2000);
+    } catch {
+      // User dismissed share sheet
+    }
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -381,58 +493,198 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* 2. WORD OF THE DAY SPECIMEN */}
+      {/* 2. DAILY WORD SPECIMEN (PERSISTENT NON-REPEATING) */}
       <section
         aria-label="Word of the Day"
-        className="border-y border-[var(--border-subtle)] py-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6"
+        className="border-y border-[var(--border-subtle)] py-8 space-y-5"
       >
-        <div className="space-y-2.5 max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            <span className="font-bold uppercase tracking-[0.16em] text-[var(--accent-primary)]">
-              Word of the Day
-            </span>
-            <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
-            <span className="italic text-[var(--text-muted)]">{wordOfDay.partOfSpeech}</span>
-            <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
-            <span className="font-mono text-[var(--text-muted)]">{wordOfDay.phonetic}</span>
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.16em] text-[var(--accent-primary)]">
+                <Calendar className="h-3.5 w-3.5" />
+                <span>Word of the Day</span>
+              </span>
+              <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+              <span className="font-mono text-[var(--text-muted)]">{wordOfDay.dateKey}</span>
+              <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+              <span className="italic text-[var(--text-muted)]">{wordOfDay.partOfSpeech}</span>
+              {(wordOfDay.ipa || wordOfDay.phonetic) && (
+                <>
+                  <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+                  <span className="font-mono text-[var(--text-muted)]">
+                    {wordOfDay.ipa || wordOfDay.phonetic}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <h2 className="theme-hero-word text-4xl sm:text-5xl text-[var(--text-primary)]">
+                {wordOfDay.word}
+              </h2>
+              <span className="font-tamil text-base sm:text-lg font-semibold text-[var(--accent-primary)]">
+                {wordOfDay.tamilMeaning}
+              </span>
+            </div>
+
+            <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-[60ch]">
+              {wordOfDay.meaning}
+            </p>
+
+            {wordOfDay.exampleSentence && (
+              <p className="text-xs sm:text-sm italic text-[var(--text-muted)] max-w-[62ch]">
+                &ldquo;{wordOfDay.exampleSentence}&rdquo;
+              </p>
+            )}
+
+            {wordOfDay.synonyms && wordOfDay.synonyms.length > 0 && (
+              <p className="text-xs text-[var(--text-muted)]">
+                <span className="font-semibold text-[var(--text-secondary)]">Synonyms: </span>
+                {wordOfDay.synonyms.slice(0, 4).map((syn, idx) => (
+                  <React.Fragment key={syn}>
+                    {idx > 0 && ', '}
+                    <button
+                      type="button"
+                      onClick={() => onExploreInput(syn)}
+                      className="font-medium text-[var(--accent-primary)] hover:underline"
+                    >
+                      {syn}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </p>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h2 className="theme-hero-word text-4xl sm:text-5xl text-[var(--text-primary)]">
-              {wordOfDay.word}
-            </h2>
-            <span className="font-tamil text-base sm:text-lg font-semibold text-[var(--accent-primary)]">
-              {wordOfDay.tamilMeaning}
-            </span>
+          <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-3 shrink-0">
+            {!dailyVisualFailed && wordOfDay.visualUrl && (
+              <button
+                type="button"
+                onClick={() => onExploreInput(wordOfDay.word)}
+                aria-label={`Preview visual for ${wordOfDay.word}`}
+                className="theme-control hidden sm:block w-36 aspect-[4/3] overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-subtle)]"
+              >
+                <img
+                  src={wordOfDay.visualUrl}
+                  alt={wordOfDay.visualCaption || wordOfDay.word}
+                  referrerPolicy="no-referrer"
+                  onError={() => setDailyVisualFailed(true)}
+                  className="h-full w-full object-cover object-center"
+                />
+              </button>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void playAudioOrSpeak(wordOfDay.word, undefined, { rate: 'normal' })}
+                disabled={!isSpeechSupported()}
+                aria-label={`Hear ${wordOfDay.word}`}
+                title="Listen"
+                className="theme-audio-btn inline-flex h-11 w-11 items-center justify-center border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] disabled:opacity-50"
+              >
+                <Volume2 className="h-4 w-4" />
+              </button>
+
+              {onSaveWord && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSoundCue('bookmark');
+                    onSaveWord({
+                      word: wordOfDay.word,
+                      partOfSpeech: wordOfDay.partOfSpeech,
+                      englishMeaning: wordOfDay.meaning,
+                      tamilMeaning: wordOfDay.tamilMeaning,
+                      ipa: wordOfDay.ipa || wordOfDay.phonetic,
+                      exampleSentence: wordOfDay.exampleSentence,
+                      category: 'Word of the Day',
+                    });
+                  }}
+                  aria-label={isDailySaved ? `Saved ${wordOfDay.word}` : `Save ${wordOfDay.word}`}
+                  className={`theme-control inline-flex h-11 items-center gap-1.5 border px-3.5 text-xs font-semibold transition-colors ${
+                    isDailySaved
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]'
+                  }`}
+                >
+                  {isDailySaved ? (
+                    <BookmarkCheck className="h-4 w-4" />
+                  ) : (
+                    <Bookmark className="h-4 w-4" />
+                  )}
+                  <span>{isDailySaved ? 'Saved' : 'Save'}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void handleShareDailyWord()}
+                aria-label={`Share ${wordOfDay.word}`}
+                className="theme-control inline-flex h-11 items-center gap-1.5 border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span>{dailyShared ? 'Copied' : 'Share'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playSoundCue('tap');
+                  onExploreInput(wordOfDay.word);
+                }}
+                className="theme-control inline-flex h-11 items-center gap-2 bg-[var(--text-primary)] text-[var(--bg-canvas)] px-5 text-xs font-bold hover:opacity-90 whitespace-nowrap transition-opacity"
+              >
+                <span>Open Dictionary Entry</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
-
-          <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-[60ch]">
-            {wordOfDay.definition}
-          </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => void playAudioOrSpeak(wordOfDay.word, undefined, { rate: 'normal' })}
-            disabled={!isSpeechSupported()}
-            aria-label={`Hear ${wordOfDay.word}`}
-            className="theme-audio-btn inline-flex h-11 w-11 items-center justify-center border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] disabled:opacity-50"
-          >
-            <Volume2 className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playSoundCue('tap');
-              onExploreInput(wordOfDay.word);
-            }}
-            className="theme-control inline-flex items-center gap-2 bg-[var(--text-primary)] text-[var(--bg-canvas)] px-5 py-3 text-xs font-bold hover:opacity-90 whitespace-nowrap transition-opacity"
-          >
-            <span>Open Dictionary Entry</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        {dailyHistory.length > 0 && (
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setDailyHistoryOpen((v) => !v)}
+              aria-expanded={dailyHistoryOpen}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition-colors"
+            >
+              <span>Previous Daily Words ({dailyHistory.length})</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${dailyHistoryOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {dailyHistoryOpen && (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+                {dailyHistory.slice(0, 9).map((item) => (
+                  <button
+                    key={`${item.dateKey}-${item.word}`}
+                    type="button"
+                    onClick={() => {
+                      playSoundCue('tap');
+                      onExploreInput(item.word);
+                    }}
+                    className="theme-control flex items-baseline justify-between gap-2 border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-left hover:border-[var(--accent-primary)] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-display text-sm font-bold text-[var(--text-primary)] truncate">
+                        {item.word}
+                      </p>
+                      <p className="font-tamil text-xs text-[var(--accent-primary)] truncate">
+                        {item.tamilMeaning}
+                      </p>
+                    </div>
+                    <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0">
+                      {item.dateKey}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* 3. NUMBERED STUDIO DIRECTORY */}

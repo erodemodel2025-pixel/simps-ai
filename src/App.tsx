@@ -429,6 +429,10 @@ export default function App() {
                   onExploreInput={handleExploreInput}
                   onOpenRoute={navigate}
                   onOpenLabTool={handleOpenLabTool}
+                  isSavedWord={(w) =>
+                    (prefs.savedReviewCards || []).some((c) => c.word.toLowerCase() === w.toLowerCase())
+                  }
+                  onSaveWord={handleSaveReviewCard}
                 />
               )}
 

@@ -37,7 +37,7 @@ import {
   runLinguisticDiscovery,
   runSpecialResearchMode,
 } from './server/dictionaryService.ts';
-import { getImageProvidersStatus, retrieveRelevantVisuals } from './server/imageService.ts';
+import { getImageProvidersStatus, mapSvgTopicToMotif, retrieveRelevantVisuals } from './server/imageService.ts';
 import { TAMIL_LEXICON_MAP } from './server/data/tamilLexicon.ts';
 import { ensureThreeVerifiedExamples } from './server/agents/exampleAgent.ts';
 import { finalizeAndAuditDossier } from './server/agents/qaAgent.ts';
@@ -45,9 +45,13 @@ import { resolveAndVerifyTamilTranslation } from './server/agents/tamilAgent.ts'
 import { planVisualSearch } from './server/agents/visualAgents.ts';
 import {
   getGoogleFlowProviderStatus,
+  purgeVisualLibraryForWord,
   resolveSafeVisualAssetPath,
 } from './server/agents/visualIntelligenceAgent.ts';
-import { getVocabularyCacheStats } from './server/cache/vocabularyCache.ts';
+import {
+  getVocabularyCacheStats,
+  invalidateVocabularyCacheEntry,
+} from './server/cache/vocabularyCache.ts';
 import { getPerformanceMetricsSummary } from './server/metrics/performanceMetrics.ts';
 import {
   runSmartExploreSearch,
@@ -57,8 +61,10 @@ import {
 import { analyzeWordPronunciationAsync } from './server/agents/pronunciationAgent.ts';
 import { weaveVocabularyStory } from './server/agents/storyAgent.ts';
 import { askLearningAssistant } from './server/agents/assistantAgent.ts';
+import { getDailyWordHistoryList, getOrCreateDailyWord } from './server/dailyWordService.ts';
 import { getDictionaryDb } from './server/dictionaryDb.ts';
 import { getOxfordProviderStatus } from './server/oxfordService.ts';
+import { getLatestQaSummary, QA_CATEGORY_LABELS, runQaSuite } from './server/qaRunner.ts';
 import { renderVisualPlateSvg } from './server/visualPlateSvg.ts';
 import { hasPatternSyntax, parseDiscoveryPattern } from './server/patternParser.ts';
 import {
@@ -74,6 +80,8 @@ import type {
   DiscoveryFilters,
   GrammarCorrectionMode,
   LearningProfile,
+  QaCategoryId,
+  QaRunReport,
   ResearchCategory,
   SearchErrorCategory,
   SearchMode,
@@ -96,9 +104,13 @@ const PORT = Number(process.env.PORT || 3000);
 // Sliding-window in-memory rate limiter for /api/*
 const requestBuckets = new Map<string, number[]>();
 const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQUESTS = 45;
+const RATE_MAX_REQUESTS = 120;
 
 function apiRateLimiter(req: Request, res: Response, next: NextFunction): void {
+  if (req.path.startsWith('/qa')) {
+    next();
+    return;
+  }
   const key = req.ip || 'anonymous';
   const now = Date.now();
   const recent = (requestBuckets.get(key) || []).filter((ts) => now - ts < RATE_WINDOW_MS);
@@ -309,8 +321,14 @@ export function createApp(): express.Express {
       ? req.body.concepts.slice(0, 5).map((c: unknown) => sanitizeInputText(c, 80)).filter(Boolean)
       : undefined;
     const allowAiGeneration = Boolean(req.body?.allowAiGeneration);
+    const contextKey = sanitizeInputText(req.body?.contextKey, 80) || undefined;
+    const forceRefresh = Boolean(req.body?.forceRefresh);
 
     try {
+      if (forceRefresh) {
+        purgeVisualLibraryForWord(word);
+        invalidateVocabularyCacheEntry(word);
+      }
       const visuals = await runStageBVisuals({
         word,
         partOfSpeech,
@@ -318,10 +336,58 @@ export function createApp(): express.Express {
         tamilMeaning,
         concepts,
         allowAiGeneration,
+        contextKey,
       });
       res.json(visuals);
     } catch (error) {
       handleApiError(res, error, 'explorer/visuals');
+    }
+  });
+
+  app.post('/api/visuals/report', (req, res) => {
+    const word = sanitizeWordQuery(req.body?.word);
+    if (!word) {
+      res.status(400).json({ error: 'Please specify a valid word for image feedback.' });
+      return;
+    }
+    const reason = sanitizeInputText(req.body?.reason, 320) || 'Image does not match word meaning';
+    const imageUrl = sanitizeInputText(req.body?.imageUrl, 500) || '';
+    const provider = sanitizeInputText(req.body?.provider, 80) || '';
+    const senseKey = sanitizeInputText(req.body?.senseKey, 80) || '';
+
+    try {
+      getDictionaryDb().recordVisualFeedback({
+        word,
+        senseKey,
+        imageUrl,
+        provider,
+        reason,
+      });
+      purgeVisualLibraryForWord(word);
+      invalidateVocabularyCacheEntry(word);
+      res.json({ ok: true, message: 'Thank you — feedback recorded and visual cache cleared for retry.' });
+    } catch (error) {
+      handleApiError(res, error, 'visuals/report');
+    }
+  });
+
+  app.get('/api/daily-word', (req, res) => {
+    const requestedDate = typeof req.query?.date === 'string' ? req.query.date.trim() : undefined;
+    try {
+      const payload = getOrCreateDailyWord(requestedDate);
+      res.json(payload);
+    } catch (error) {
+      handleApiError(res, error, 'daily-word');
+    }
+  });
+
+  app.get('/api/daily-word/history', (req, res) => {
+    const limitRaw = Number(req.query?.limit || 30);
+    const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(90, Math.floor(limitRaw))) : 30;
+    try {
+      res.json({ history: getDailyWordHistoryList(limit) });
+    } catch (error) {
+      handleApiError(res, error, 'daily-word/history');
     }
   });
 
@@ -388,7 +454,7 @@ export function createApp(): express.Express {
             visualConcept: visualPlan.visualConcept,
             englishCaption: full.shortDefinition,
             tamilCaption: verifiedTamil.tamilMeaning,
-            motif: 'idea',
+            motif: mapSvgTopicToMotif(visualPlan.svgTopic),
             accentColor: '#6246EA',
           },
         ],
@@ -1105,8 +1171,30 @@ export function createApp(): express.Express {
     }
   });
 
+  app.get('/api/pronunciation/capabilities', (_req, res) => {
+    const geminiConfigured = Boolean(
+      process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
+    );
+    res.json({
+      verifiedDictionaryAudio: true,
+      serverAiTtsAvailable: geminiConfigured,
+      serverAiTtsModel: geminiConfigured ? 'gemini-3.8-flash-lite-tts' : null,
+      supportedAccents: ['en-US', 'en-GB', 'en-IN'],
+      maxTextLength: 600,
+      capabilities: [
+        'single_word_tts',
+        'phrase_tts',
+        'example_sentence_tts',
+        'passage_chunk_tts',
+        'slow_normal_playback',
+        'pause_resume_stop_replay',
+        'browser_speech_recognition',
+      ],
+    });
+  });
+
   app.post('/api/pronunciation/tts', async (req, res) => {
-    const text = sanitizeInputText(req.body?.text, 120);
+    const text = sanitizeInputText(req.body?.text, 600);
     if (!text) {
       res.status(400).json({ error: 'Please provide text to pronounce.' });
       return;
@@ -1186,6 +1274,46 @@ export function createApp(): express.Express {
       res.json(response);
     } catch (error) {
       handleApiError(res, error, 'assistant/ask');
+    }
+  });
+
+  // --- Developer-Only QA Suite Endpoints ---
+  let activeQaRun: Promise<QaRunReport> | null = null;
+
+  app.get('/api/qa/summary', (_req, res) => {
+    try {
+      res.json(getLatestQaSummary());
+    } catch (error) {
+      handleApiError(res, error, 'qa/summary');
+    }
+  });
+
+  app.post('/api/qa/run', async (req, res) => {
+    const rawCat = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
+    const category =
+      rawCat && Object.prototype.hasOwnProperty.call(QA_CATEGORY_LABELS, rawCat)
+        ? (rawCat as QaCategoryId)
+        : undefined;
+    if (rawCat && !category) {
+      res.status(400).json({ error: `Invalid QA category "${rawCat}".` });
+      return;
+    }
+    const failedOnly = Boolean(req.body?.failedOnly);
+
+    try {
+      if (!activeQaRun) {
+        activeQaRun = runQaSuite({
+          category,
+          failedOnly,
+          expressApp: app,
+        }).finally(() => {
+          activeQaRun = null;
+        });
+      }
+      const report = await activeQaRun;
+      res.json(report);
+    } catch (error) {
+      handleApiError(res, error, 'qa/run');
     }
   });
 

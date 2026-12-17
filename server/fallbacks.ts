@@ -3,6 +3,9 @@ import type {
   GrammarCorrectionMode,
   GrammarCorrectionResult,
   GrammarErrorDetail,
+  ParagraphDecodeResult,
+  ReadingPassageResult,
+  SentenceBuilderResult,
   StudentLevel,
   SVOAnalysisResult,
   SVOToken,
@@ -31,6 +34,8 @@ export function runDeterministicGrammarCheck(
   let corrected = normalizeSentenceSpacing(original);
   const errors: GrammarErrorDetail[] = [];
 
+  const hasPastMarker = /\b(yesterday|last\s+(?:night|week|month|year)|ago)\b/i.test(corrected);
+
   const rules: Array<{
     pattern: RegExp;
     replace: string;
@@ -39,6 +44,49 @@ export function runDeterministicGrammarCheck(
     englishExplanation: string;
     tamilExplanation: string;
   }> = [
+    ...(hasPastMarker
+      ? ([
+          {
+            pattern: /(?<!\b(?:did|didn't|did not|would|could|to)\s+)\b(he|she|it|i|you|we|they)\s+go\b/gi,
+            replace: '$1 went',
+            category: 'Tense',
+            rule: 'Use the past tense "went" when describing a finished past time (e.g. yesterday).',
+            englishExplanation: 'Time markers like "yesterday" require past tense "went" instead of base "go".',
+            tamilExplanation: '"Yesterday" போன்ற கடந்த காலச் சொற்களுடன் "go" அல்ல, "went" பயன்படுத்த வேண்டும்.',
+          },
+          {
+            pattern: /(?<!\b(?:did|didn't|did not|would|could|to)\s+)\b(he|she|it|i|you|we|they)\s+come\b/gi,
+            replace: '$1 came',
+            category: 'Tense',
+            rule: 'Use the past tense "came" with past time expressions.',
+            englishExplanation: 'With finished past time markers, "come" becomes "came".',
+            tamilExplanation: 'கடந்த காலத்தைக் குறிக்கும் போது "come" என்பது "came" என மாறும்.',
+          },
+          {
+            pattern: /(?<!\b(?:did|didn't|did not|would|could|to)\s+)\b(he|she|it|i|you|we|they)\s+eat\b/gi,
+            replace: '$1 ate',
+            category: 'Tense',
+            rule: 'Use the past tense "ate" with past time expressions.',
+            englishExplanation: 'With finished past time markers, "eat" becomes "ate".',
+            tamilExplanation: 'கடந்த காலத்தில் "eat" என்பதற்குப் பதிலாக "ate" பயன்படுத்த வேண்டும்.',
+          },
+          {
+            pattern: /(?<!\b(?:did|didn't|did not|would|could|to)\s+)\b(he|she|it|i|you|we|they)\s+see\b/gi,
+            replace: '$1 saw',
+            category: 'Tense',
+            rule: 'Use the past tense "saw" with past time expressions.',
+            englishExplanation: 'With finished past time markers, "see" becomes "saw".',
+            tamilExplanation: 'கடந்த காலத்தில் "see" என்பதற்குப் பதிலாக "saw" பயன்படுத்த வேண்டும்.',
+          },
+        ] as Array<{
+          pattern: RegExp;
+          replace: string;
+          category: GrammarErrorDetail['category'];
+          rule: string;
+          englishExplanation: string;
+          tamilExplanation: string;
+        }>)
+      : []),
     {
       pattern: /\b(he|she|it)\s+don't\b/gi,
       replace: "$1 doesn't",
@@ -126,6 +174,46 @@ export function runDeterministicGrammarCheck(
       rule: 'Use "an" before vowel sounds.',
       englishExplanation: 'Use the article "an" before words starting with a vowel sound.',
       tamilExplanation: 'உயிர் ஒலியில் தொடங்கும் சொற்களுக்கு முன் "an" பயன்படுத்த வேண்டும்.',
+    },
+    {
+      pattern: /\b(they|we|you)\s+was\b/gi,
+      replace: '$1 were',
+      category: 'Subject-verb agreement',
+      rule: 'Use "were" (plural past tense of "be") with they, we, and you.',
+      englishExplanation: 'Plural subjects and "you" require "were", not "was".',
+      tamilExplanation: '"They / We / You" உடன் கடந்த காலத்தில் "was" அல்ல, "were" பயன்படுத்த வேண்டும்.',
+    },
+    {
+      pattern: /\bthere\s+(books|bags|pens|keys|friends|parents|children|shoes|clothes|exams|results|ideas|notes|chairs|tables)\b/gi,
+      replace: 'their $1',
+      category: 'Word choice',
+      rule: 'Use "their" (possessive) to show ownership, and "there" for place or existence.',
+      englishExplanation: '"Their" indicates ownership before a plural noun; "there" refers to a location.',
+      tamilExplanation: '"அவர்களுடைய" என உரிமையைக் குறிக்க "there" அல்ல, "their" பயன்படுத்த வேண்டும்.',
+    },
+    {
+      pattern: /\byour\s+((?:very|so|really|quite|extremely|always|too)\s+)?(kind|welcome|right|wrong|late|early|smart|brave|amazing|helpful|busy|ready|sure|tired|happy)\b/gi,
+      replace: "you're $1$2",
+      category: 'Word choice',
+      rule: 'Use "you\'re" (short for "you are") before adjectives, and "your" to show possession.',
+      englishExplanation: '"You\'re" means "you are"; "your" shows ownership.',
+      tamilExplanation: '"நீங்கள் இருக்கிறீர்கள்" ("you are") என்பதன் சுருக்கம் "you\'re"; "your" என்பது "உங்களுடைய" ஆகும்.',
+    },
+    {
+      pattern: /\bif\s+i\s+was\b(?=.*\bwould\b)/gi,
+      replace: 'if I were',
+      category: 'Grammar',
+      rule: 'Use the subjunctive "if I were" for hypothetical or imaginary conditions paired with "would".',
+      englishExplanation: 'Hypothetical unreal conditions with "would" traditionally take "if I were".',
+      tamilExplanation: 'கற்பனை அல்லது நிபந்தனை வாக்கியங்களில் "would" உடன் "if I were" பயன்படுத்துவது முறையானது.',
+    },
+    {
+      pattern: /\b(explain|explained|explains)\s+(me|him|her|us|them)\b/gi,
+      replace: '$1 to $2',
+      category: 'Grammar',
+      rule: 'Use "explain something to someone" or "explain to me", never "explain me".',
+      englishExplanation: 'The verb "explain" takes "to" before the listener (e.g., "explained to me").',
+      tamilExplanation: '"Explain" வினைச்சொல்லுக்குப் பிறகு கேட்பவரைக் குறிப்பிட "to" சேர்க்க வேண்டும் ("explained to me").',
     },
     {
       pattern: /\bi\b/g,
@@ -973,12 +1061,151 @@ export function buildDeterministicEnhanceInsight(
   input: string
 ): WordEnhanceResult {
   const clean = input.trim();
-  const c = TAMIL_LEXICON_MAP.get(clean.toLowerCase());
+  const low = clean.toLowerCase();
+  const c = TAMIL_LEXICON_MAP.get(low);
+
+  let curatedAlternatives: WordEnhanceResult['alternatives'] | null = null;
+  let rewritten = mode === 'sound_better'
+    ? `${clean.charAt(0).toUpperCase()}${clean.slice(1).replace(/\bvery good\b/gi, 'exceptional')}`
+    : undefined;
+  let summary = c?.def || `Linguistic insight and expression upgrade for "${clean}".`;
+  let tamilSummary = c?.tamilSimpleExplanation || c?.tamil || `"${clean}" என்பதற்கான சொல் மேம்பாடு.`;
+
+  if (/\b(nervous|anxious|uneasy|worried|butterflies)\b/.test(low)) {
+    summary = 'Natural everyday, polite, and expressive ways to express feeling nervous depending on the situation.';
+    tamilSummary = 'பதற்றம் அல்லது தயக்க உணர்வை சூழலுக்கு ஏற்ப இயல்பாகவும் தெளிவாகவும் வெளிப்படுத்தும் ஆங்கில மாற்றுகள்.';
+    rewritten = 'I feel a bit anxious before my presentation, so I am taking a steady breath.';
+    curatedAlternatives = [
+      {
+        word: 'anxious',
+        intensity: 'Moderate–High',
+        tone: 'Natural & Clear',
+        tamilMeaning: 'கவலையும் பதற்றமும் கொண்ட',
+        whenToUse: 'Everyday & professional speech when worried about an upcoming result.',
+        example: 'I feel slightly anxious before the interview begins.',
+      },
+      {
+        word: 'apprehensive',
+        intensity: 'Thoughtful',
+        tone: 'Polite / Formal',
+        tamilMeaning: 'தயக்கத்துடன் கூடிய அச்சம்',
+        whenToUse: 'Academic or workplace situations expressing cautious hesitation.',
+        example: 'She was apprehensive about speaking in front of the large panel.',
+      },
+      {
+        word: 'on edge',
+        intensity: 'Conversational',
+        tone: 'Everyday Idiom',
+        tamilMeaning: 'மன அமைதியற்ற / படபடப்பான',
+        whenToUse: 'Casual conversation when tension makes it hard to relax.',
+        example: 'Everyone felt a little on edge waiting for the exam results.',
+      },
+      {
+        word: 'jittery',
+        intensity: 'Light–Playful',
+        tone: 'Conversational',
+        tamilMeaning: 'சிறு நடுக்கமும் உற்சாகப் பதற்றமும் உள்ள',
+        whenToUse: 'Friendly everyday talk right before a stage talk, game, or coffee.',
+        example: 'My hands felt jittery right before my name was called.',
+      },
+    ];
+  } else if (/\b(tired|exhausted|sleepy|fatigue)\b/.test(low)) {
+    summary = 'Clear ways to express tiredness from mild fatigue to complete exhaustion.';
+    tamilSummary = 'களைப்பை இயல்பாகவும் மென்மையாகவும் அல்லது வலுவாகவும் கூறும் ஆங்கில வெளிப்பாடுகள்.';
+    rewritten = 'I am feeling completely drained after today’s schedule.';
+    curatedAlternatives = [
+      {
+        word: 'exhausted',
+        intensity: 'Strong',
+        tone: 'Natural Everyday',
+        tamilMeaning: 'முற்றிலும் சோர்வடைந்த',
+        whenToUse: 'When your energy is completely spent after heavy effort.',
+        example: 'After studying all afternoon, I felt completely exhausted.',
+      },
+      {
+        word: 'fatigued',
+        intensity: 'Moderate–Formal',
+        tone: 'Professional / Medical',
+        tamilMeaning: 'உடல் மற்றும் மனச் சோர்வுற்ற',
+        whenToUse: 'Work reports or health discussions.',
+        example: 'Long screen hours left the team mentally fatigued.',
+      },
+      {
+        word: 'drained',
+        intensity: 'Expressive',
+        tone: 'Conversational',
+        tamilMeaning: 'ஆற்றல் முற்றிலும் வடிந்த',
+        whenToUse: 'Mental or emotional tiredness after intense conversation.',
+        example: 'I feel emotionally drained after the long meeting.',
+      },
+    ];
+  } else if (/\b(sorry|apologize|apology|forgive)\b/.test(low)) {
+    summary = 'Polite, sincere, and professional ways to apologize cleanly in English.';
+    tamilSummary = 'மன்னிப்பை பணிவாகவும் நாகரிகமாகவும் தெரிவிக்கும் ஆங்கில வாக்கிய மாற்றுகள்.';
+    rewritten = 'I sincerely apologize for the delay and appreciate your patience.';
+    curatedAlternatives = [
+      {
+        word: 'I sincerely apologize',
+        intensity: 'Sincere',
+        tone: 'Formal & Respectful',
+        tamilMeaning: 'மனமார்ந்த மன்னிப்பு கேட்டுக்கொள்கிறேன்',
+        whenToUse: 'Emails, teachers, managers, or clients.',
+        example: 'I sincerely apologize for the confusion in my earlier message.',
+      },
+      {
+        word: 'Please accept my apologies',
+        intensity: 'High Politeness',
+        tone: 'Official / Written',
+        tamilMeaning: 'தயவுசெய்து என் மன்னிப்பை ஏற்றுக்கொள்ளுங்கள்',
+        whenToUse: 'Formal correspondence or written apologies.',
+        example: 'Please accept my apologies for arriving late to the session.',
+      },
+      {
+        word: 'My apologies for the inconvenience',
+        intensity: 'Balanced',
+        tone: 'Workplace',
+        tamilMeaning: 'ஏற்பட்ட சிரமத்திற்கு மன்னிக்கவும்',
+        whenToUse: 'Customer support, colleagues, or team updates.',
+        example: 'My apologies for the inconvenience caused by the schedule change.',
+      },
+    ];
+  } else if (/\b(happy|glad|excited|joyful)\b/.test(low)) {
+    summary = 'Expressive alternatives to express joy clearly across casual and formal contexts.';
+    tamilSummary = 'மகிழ்ச்சியை சூழலுக்கு ஏற்ப நுட்பமாக வெளிப்படுத்தும் ஆங்கில சொற்கள்.';
+    rewritten = 'I am genuinely delighted to hear this wonderful news.';
+    curatedAlternatives = [
+      {
+        word: 'delighted',
+        intensity: 'Warm',
+        tone: 'Polite & Natural',
+        tamilMeaning: 'அகமகிழ்ந்த',
+        whenToUse: 'Gracious spoken or written pleasure.',
+        example: 'We are delighted to welcome you to the seminar.',
+      },
+      {
+        word: 'elated',
+        intensity: 'High',
+        tone: 'Expressive',
+        tamilMeaning: 'மிகுந்த உற்சாக மகிழ்ச்சியுள்ள',
+        whenToUse: 'Describing strong joy after success or good news.',
+        example: 'She felt elated when her scholarship was approved.',
+      },
+      {
+        word: 'overjoyed',
+        intensity: 'Very Strong',
+        tone: 'Warm & Personal',
+        tamilMeaning: 'மட்டற்ற மகிழ்ச்சியடைந்த',
+        whenToUse: 'Family or personal celebrations.',
+        example: 'Her parents were overjoyed at her graduation.',
+      },
+    ];
+  }
+
   return {
     mode,
     title: `${mode.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase())} — ${clean}`,
-    summary: c?.def || `Linguistic insight and expression upgrade for "${clean}".`,
-    tamilSummary: c?.tamilSimpleExplanation || c?.tamil || `"${clean}" என்பதற்கான சொல் மேம்பாடு.`,
+    summary,
+    tamilSummary,
     wordDna:
       mode === 'dna'
         ? {
@@ -989,7 +1216,7 @@ export function buildDeterministicEnhanceInsight(
             family: (c?.wordFamily || []).map((f) => f.form),
           }
         : undefined,
-    alternatives: [
+    alternatives: curatedAlternatives || [
       {
         word: c?.syns?.[0] || 'thoughtful',
         intensity: 'Balanced',
@@ -999,6 +1226,308 @@ export function buildDeterministicEnhanceInsight(
         example: c?.examples?.[0]?.sentence || `This offers a clear alternative for "${clean}".`,
       },
     ],
-    rewrittenSentence: mode === 'sound_better' ? `${clean.charAt(0).toUpperCase()}${clean.slice(1).replace(/\bvery good\b/gi, 'exceptional')}` : undefined,
+    rewrittenSentence: rewritten,
   };
 }
+
+function splitCleanSentences(text: string): string[] {
+  const parts = text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return parts.length > 0 ? parts : [text.trim()];
+}
+
+export function buildDeterministicReadingPassage(options: {
+  level: StudentLevel;
+  genre: string;
+  customText?: string;
+  topic?: string;
+}): ReadingPassageResult {
+  const cleanTopic = (options.topic || 'Curiosity & Careful Observation').trim();
+  const levelMap: Record<StudentLevel, ReadingPassageResult['level']> = {
+    beginner: 'beginner',
+    elementary: 'elementary',
+    intermediate: 'intermediate',
+    'upper-intermediate': 'upper-intermediate',
+    advanced: 'advanced',
+    expert: 'advanced',
+  };
+  const resolvedLevel = levelMap[options.level] || 'intermediate';
+
+  const passage = options.customText?.trim()
+    ? options.customText.trim()
+    : `${cleanTopic} shapes how careful learners understand new ideas every single day. Instead of rushing through unfamiliar material, observant readers pause to examine context clues, connect related concepts, and question how details support the main claim. When students practice deliberate attention across short passages, complicated sentences gradually reveal clear structure and purpose. Even modest daily effort builds lasting confidence, sharper comprehension, and thoughtful expression in both academic study and everyday conversation.`;
+
+  const words = passage.split(/\s+/).filter(Boolean);
+  const wordCount = words.length;
+  const readingTimeMinutes = Math.max(1, Math.round(wordCount / 140));
+
+  const candidateVocab = [
+    { word: 'observant', meaning: 'Quick to notice important details carefully.', tamilMeaning: 'கூர்ந்து கவனிக்கும் திறன் கொண்ட' },
+    { word: 'context', meaning: 'The surrounding words or situation that clarify meaning.', tamilMeaning: 'சூழல் / பொருள் விளக்கும் பின்னணி' },
+    { word: 'deliberate', meaning: 'Done thoughtfully and intentionally rather than hastily.', tamilMeaning: 'சிந்தித்துத் திட்டமிட்டுச் செய்யப்படும்' },
+    { word: 'comprehension', meaning: 'The ability to understand written or spoken ideas clearly.', tamilMeaning: 'பொருள் புரிந்துகொள்ளும் திறன்' },
+  ];
+
+  // Ensure every returned keyVocabulary word literally appears in passage
+  let keyVocabulary = candidateVocab.filter((item) =>
+    new RegExp(`\\b${item.word}\\b`, 'i').test(passage)
+  );
+  if (keyVocabulary.length < 3) {
+    const stop = new Set(['about', 'after', 'every', 'there', 'their', 'which', 'would', 'could', 'these', 'those', 'through', 'while', 'where']);
+    const extracted = Array.from(
+      new Set(
+        passage
+          .toLowerCase()
+          .replace(/[^a-z\s]/g, ' ')
+          .split(/\s+/)
+          .filter((w) => w.length >= 6 && !stop.has(w))
+      )
+    );
+    for (const token of extracted) {
+      if (keyVocabulary.length >= 4) break;
+      if (keyVocabulary.some((k) => k.word.toLowerCase() === token)) continue;
+      const lex = TAMIL_LEXICON_MAP.get(token);
+      keyVocabulary.push({
+        word: token,
+        meaning: lex?.def || `Key term used in this passage ("${token}").`,
+        tamilMeaning: lex?.tamil || `"${token}" (பத்தியில் வரும் முக்கியச் சொல்)`,
+      });
+    }
+  }
+
+  const firstSentence = splitCleanSentences(passage)[0] || passage;
+  const focusWord = keyVocabulary[0]?.word || 'careful';
+
+  return {
+    title: options.customText ? 'Custom Reading Study' : `${cleanTopic}: Guided Reading`,
+    level: resolvedLevel,
+    genre: options.genre || 'informative article',
+    passage,
+    wordCount,
+    readingTimeMinutes,
+    keyVocabulary: keyVocabulary.slice(0, 4),
+    questions: [
+      {
+        id: 'q1',
+        category: 'Main idea',
+        question: 'What is the central focus of this passage?',
+        options: [
+          'How careful, attentive reading strengthens understanding over time.',
+          'Why dictionaries should never be opened while studying.',
+          'How memorizing random letters replaces reading comprehension.',
+          'Why rushing through long books guarantees fluency.',
+        ],
+        correctIndex: 0,
+        correctExplanation: 'The passage centers on attentive, context-guided reading and gradual comprehension growth.',
+        incorrectReasons: [
+          'This option captures the core message.',
+          'The passage encourages careful context analysis rather than skipping tools.',
+          'Random memorization contradicts the passage.',
+          'The text advises pausing to inspect details rather than rushing.',
+        ],
+        tamilExplanation: 'கூர்ந்து கவனித்து, சூழலைப் புரிந்து படிப்பது ஆழ்ந்த புரிதலை வளர்க்கிறது என்பதே மையக் கருத்து.',
+      },
+      {
+        id: 'q2',
+        category: 'Supporting details',
+        question: 'According to the opening ideas in the passage, what supports clear understanding?',
+        options: [
+          'Ignoring unfamiliar words completely.',
+          'Examining context and connecting related ideas carefully.',
+          'Reading only one sentence per month.',
+          'Skipping punctuation marks.',
+        ],
+        correctIndex: 1,
+        correctExplanation: `Supported directly by the opening context: "${firstSentence.slice(0, 110)}..."`,
+        incorrectReasons: [
+          'Ignoring unfamiliar ideas is never recommended.',
+          'Directly supported by the passage.',
+          'Consistent regular reading is emphasized, not once a month.',
+          'Structure and punctuation help reveal meaning.',
+        ],
+        tamilExplanation: 'சூழல் குறிப்புகளையும் தொடர்புடைய கருத்துகளையும் இணைத்துப் பார்ப்பது புரிதலைத் தெளிவாக்கும்.',
+      },
+      {
+        id: 'q3',
+        category: 'Vocabulary in context',
+        question: `In this passage, which best describes the role of the word "${focusWord}"?`,
+        options: [
+          keyVocabulary[0]?.meaning || 'Carrying a key descriptive idea inside the passage.',
+          'A mathematical symbol used in equations.',
+          'An unrelated historical date.',
+          'A brand name.',
+        ],
+        correctIndex: 0,
+        correctExplanation: `"${focusWord}" contributes the key sense: ${keyVocabulary[0]?.meaning || 'central meaning in context.'}`,
+        incorrectReasons: [
+          'Correct contextual meaning.',
+          'Not a mathematical symbol here.',
+          'Not a historical date.',
+          'Not a proper brand name.',
+        ],
+        tamilExplanation: `"${focusWord}" என்ற சொல் இந்தப் பத்தியில் அதன் இயல்பான பொருளில் தெளிவாகப் பயன்படுகிறது.`,
+      },
+      {
+        id: 'q4',
+        category: 'Inference',
+        question: 'What can a reader reasonably infer from the passage?',
+        options: [
+          'Steady patient attention makes complex English easier to unpack.',
+          'Difficult sentences can only be understood by native speakers.',
+          'Effort has no effect on language confidence.',
+          'Short passages contain no useful structure.',
+        ],
+        correctIndex: 0,
+        correctExplanation: 'The passage implies that deliberate daily engagement gradually makes complex ideas clear.',
+        incorrectReasons: [
+          'Directly supported inference.',
+          'Learners of any background benefit from careful reading.',
+          'The passage notes steady effort builds confidence.',
+          'Short passages specifically highlight structure clearly.',
+        ],
+        tamilExplanation: 'பொறுமையுடன் தொடர்ந்து வாசித்தால் கடினமான ஆங்கில வாக்கியங்களும் எளிதாகப் புரியும்.',
+      },
+      {
+        id: 'q5',
+        category: "Author's purpose",
+        question: 'Why did the author write this passage?',
+        options: [
+          'To encourage practical, thoughtful reading habits for learners.',
+          'To discourage people from asking questions.',
+          'To sell electronic devices.',
+          'To list historical battles.',
+        ],
+        correctIndex: 0,
+        correctExplanation: 'The tone is encouraging and instructional, aimed at building practical reading skills.',
+        incorrectReasons: [
+          'Matches the author’s clear educational purpose.',
+          'The passage actually encourages questioning how details connect.',
+          'No products are promoted.',
+          'History/battles are unrelated.',
+        ],
+        tamilExplanation: 'மாணவர்களிடம் தெளிவான, சிந்தனையுள்ள வாசிப்புப் பழக்கத்தை ஊக்குவிப்பதே ஆசிரியரின் நோக்கம்.',
+      },
+    ],
+  };
+}
+
+export function buildDeterministicParagraphDecode(
+  paragraph: string,
+  level: StudentLevel
+): ParagraphDecodeResult {
+  const clean = normalizeSentenceSpacing(paragraph);
+  const rawSentences = splitCleanSentences(clean);
+  const sentences = rawSentences.map((orig, index) => {
+    const svo = buildDeterministicSVOAnalysis(orig, level);
+    const hardWords = Array.from(
+      new Set(
+        orig
+          .toLowerCase()
+          .replace(/[^a-z\s]/g, ' ')
+          .split(/\s+/)
+          .filter((w) => w.length >= 7)
+      )
+    )
+      .slice(0, 3)
+      .map((w) => {
+        const lex = TAMIL_LEXICON_MAP.get(w);
+        return {
+          word: w,
+          meaning: lex?.def || `Important descriptive word ("${w}") in this sentence.`,
+          tamilMeaning: lex?.tamil || `"${w}" (சூழல் சார்ந்த முக்கியச் சொல்)`,
+        };
+      });
+
+    return {
+      index: index + 1,
+      original: orig,
+      simpleEnglish: svo.correctedSentence || orig,
+      tamilMeaning: svo.tamilBreakdown.fullMeaningTamil,
+      difficultVocabulary: hardWords,
+      grammarStructure: `${svo.pattern} · ${svo.tense}`,
+      sentencePattern: `${svo.pattern} (Subject: ${svo.components.subject}, Verb: ${svo.components.mainVerb || 'verb'})`,
+      mainIdea: `Explains: ${svo.components.subject} → ${svo.predicate || orig.slice(0, 60)}.`,
+      connectors: svo.components.conjunctions,
+      contextualInterpretation: svo.structureExplanation,
+    };
+  });
+
+  const firstSummary = sentences[0]?.original || clean;
+  return {
+    summary: `This paragraph presents ${sentences.length} connected idea${sentences.length === 1 ? '' : 's'}, centered on: ${firstSummary}`,
+    tamilSummary: `இந்தப் பத்தி ${sentences.length} வாக்கியங்களில் மையக் கருத்தைத் தெளிவாக விளக்குகிறது: ${firstSummary}`,
+    centralTheme: 'Clear progression from main claim to supporting detail.',
+    keyArguments: sentences.slice(0, 3).map((s) => s.original),
+    importantFacts: sentences.slice(0, 3).map((s) => `${s.sentencePattern}`),
+    authorIntention: 'To inform the reader clearly step-by-step.',
+    inference: 'Understanding each clause separately reveals how the paragraph builds its point.',
+    difficultExpressions: sentences.flatMap((s) =>
+      s.difficultVocabulary.map((v) => ({
+        expression: v.word,
+        meaning: v.meaning,
+        tamilMeaning: v.tamilMeaning,
+      }))
+    ).slice(0, 5),
+    sentences,
+  };
+}
+
+export function buildDeterministicSentenceBuild(
+  components: {
+    subject?: string;
+    verb?: string;
+    object?: string;
+    adjective?: string;
+    adverb?: string;
+    time?: string;
+    place?: string;
+    freeText?: string;
+  },
+  level: StudentLevel
+): SentenceBuilderResult {
+  if (components.freeText?.trim()) {
+    const g = runDeterministicGrammarCheck(components.freeText.trim(), 'improve', level);
+    const basic = g.corrected;
+    return {
+      basicSentence: basic,
+      expandedSentence: `${basic.replace(/[.!?]+$/, '')}, carefully expressing the idea with clarity.`,
+      advancedSentence: `Thoughtfully framed, ${basic.charAt(0).toLowerCase()}${basic.slice(1)}`,
+      tamilTranslation: `"${basic}" — தெளிவான ஆங்கில வாக்கிய அமைப்பு.`,
+      grammarAnalysis: g.overallSummary,
+      wordOrderNote: 'English normally places Subject + Verb + Object before Place and Time expressions.',
+      tamilWordOrderNote: 'ஆங்கிலத்தில் பொதுவாக எழுவாய் + வினைச்சொல் + செயப்படுபொருள் என்ற வரிசையில் சொற்கள் அமையும்.',
+      isGrammaticalInput: !g.hasErrors,
+      inputFeedback: g.overallSummary,
+    };
+  }
+
+  const subj = (components.subject || 'The student').trim();
+  const verb = (components.verb || 'writes').trim();
+  const adj = components.adjective?.trim();
+  const objRaw = (components.object || 'notes').trim();
+  const objPhrase = adj ? `${adj} ${objRaw}` : objRaw;
+  const adv = components.adverb?.trim();
+  const place = components.place?.trim();
+  const time = components.time?.trim();
+
+  const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+  const basicSentence = `${cap(subj)} ${verb} ${objRaw}.`.replace(/\s+/g, ' ');
+  const expandedParts = [cap(subj), adv, verb, objPhrase, place, time].filter(Boolean);
+  const expandedSentence = `${expandedParts.join(' ').replace(/\s+/g, ' ').trim()}.`;
+  const advancedSentence = `With focus, ${subj.toLowerCase()} ${adv || 'thoughtfully'} ${verb} ${objPhrase}${place ? ` ${place}` : ''}${time ? ` ${time}` : ''}.`.replace(/\s+/g, ' ');
+
+  return {
+    basicSentence,
+    expandedSentence,
+    advancedSentence,
+    tamilTranslation: `"${expandedSentence}" — (${subj} · ${verb} · ${objPhrase}) என்ற அமைப்பில் உருவான வாக்கியம்.`,
+    grammarAnalysis: `Core Subject ("${subj}") performs the verb ("${verb}") followed naturally by "${objPhrase}".`,
+    wordOrderNote: 'Standard English order follows: Subject → Adverb/Verb → Adjective + Object → Place → Time.',
+    tamilWordOrderNote: 'ஆங்கில வாக்கிய வரிசை: எழுவாய் → வினை → பெயரடை + செயப்படுபொருள் → இடம் → நேரம்.',
+    isGrammaticalInput: true,
+    inputFeedback: 'Well-structured English word order built cleanly from your chosen parts.',
+  };
+}
+

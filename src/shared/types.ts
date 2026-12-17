@@ -79,7 +79,39 @@ export interface VisualSceneConcept {
   visualConcept: string;
   englishCaption: string;
   tamilCaption: string;
-  motif: 'laughter' | 'focus' | 'kindness' | 'strength' | 'balance' | 'motion' | 'light' | 'growth' | 'communication' | 'idea';
+  motif:
+    | 'laughter'
+    | 'focus'
+    | 'kindness'
+    | 'strength'
+    | 'balance'
+    | 'motion'
+    | 'light'
+    | 'growth'
+    | 'communication'
+    | 'idea'
+    | 'food'
+    | 'conversation'
+    | 'wellness'
+    | 'technology'
+    | 'science'
+    | 'books'
+    | 'weather'
+    | 'nature'
+    | 'time'
+    | 'music'
+    | 'water'
+    | 'flight'
+    | 'courage'
+    | 'warning'
+    | 'architecture'
+    | 'emotions'
+    | 'community'
+    | 'mind'
+    | 'speed'
+    | 'astronomer'
+    | 'entomologist'
+    | (string & {});
   accentColor: string;
 }
 
@@ -96,6 +128,18 @@ export type ImageProviderName =
 
 export type VisualDecision = 'APPROVE' | 'REJECT' | 'REVIEW';
 
+export interface VisualRubricBreakdown {
+  subjectMatch: number; // /35
+  meaningMatch: number; // /25
+  contextMatch: number; // /15
+  metadataConsistency: number; // /10
+  visualClarity: number; // /10
+  educationalValue: number; // /5
+  totalScore: number; // /100
+  threshold: number; // 70
+  passed: boolean;
+}
+
 export interface VisualVerificationReport {
   target_word: string;
   intended_meaning: string;
@@ -106,6 +150,9 @@ export interface VisualVerificationReport {
   misleading_content: boolean;
   decision: VisualDecision;
   rejection_reason?: string;
+  confidenceScore?: number;
+  relevanceReason?: string;
+  rubric?: VisualRubricBreakdown;
   verifiedBy: 'gemini-vision' | 'curated-svg' | 'curated-anime' | 'metadata-filter' | 'safety-block';
 }
 
@@ -360,6 +407,23 @@ export interface StageEnrichmentResult {
   registerInfo?: { formal: string; informal: string };
 }
 
+export interface VisualDebugReport {
+  word: string;
+  partOfSpeech: string;
+  senseSummary: string;
+  senseHash: string;
+  queries: string[];
+  providersChecked: string[];
+  candidatesFetched: number;
+  rejectedReasons: string[];
+  chosenProvider: string;
+  decision: string;
+  rubric?: VisualRubricBreakdown;
+  cacheLayer: 'disk-library' | 'live-verified' | 'ai-generated' | 'conceptual-fallback';
+  timingMs: number;
+  errorSummary?: string;
+}
+
 export interface StageVisualsResult {
   word: string;
   status: VisualAgentState;
@@ -368,6 +432,7 @@ export interface StageVisualsResult {
   recommendedMascot: MascotCharacterId;
   providerUsed: string;
   flowSupported: boolean;
+  debugReport?: VisualDebugReport;
   timingMs: {
     retrievalMs: number;
     generationMs: number;
@@ -1200,7 +1265,9 @@ export type SmartSearchIntent =
   | 'comparison'
   | 'spelling_suggestion'
   | 'multiple_meanings'
-  | 'concept_extraction';
+  | 'concept_extraction'
+  | 'grammar_check'
+  | 'phrase_alternatives';
 
 export type SmartRelevanceLabel =
   | 'Best match'
@@ -1234,6 +1301,8 @@ export interface SmartSearchResult {
   primaryWord: WordExplorationResult | null;
   alternatives: SmartAlternativeWord[];
   comparison?: WordComparisonResult;
+  grammarCorrection?: GrammarCorrectionResult;
+  phraseAlternatives?: WordEnhanceResult;
   spellingSuggestions?: { word: string; hint: string }[];
   clarificationNote?: string;
   usedFallbackNotice?: string;
@@ -1302,3 +1371,99 @@ export type VisualGenerationStyle =
   | 'editorial'
   | 'minimalist'
   | 'anime';
+
+export type QaCategoryId =
+  | 'dictionary'
+  | 'visuals'
+  | 'synonyms'
+  | 'tamil'
+  | 'grammar'
+  | 'reverse'
+  | 'reading_writing'
+  | 'pronunciation'
+  | 'daily_word'
+  | 'api_security'
+  | 'performance'
+  | 'feature_inventory';
+
+export type QaCheckStatus =
+  | 'pass'
+  | 'fail'
+  | 'warning'
+  | 'manual'
+  | 'not_implemented'
+  | 'skipped';
+
+export interface QaCheckItem {
+  id: string;
+  category: QaCategoryId;
+  name: string;
+  status: QaCheckStatus;
+  latencyMs: number;
+  expected?: string;
+  actual?: string;
+  reason?: string;
+  manualNote?: string;
+}
+
+export interface QaLatencyMetrics {
+  sampleCount: number;
+  minMs: number;
+  avgMs: number;
+  p95Ms: number;
+  maxMs: number;
+}
+
+export interface QaCategorySummary {
+  id: QaCategoryId;
+  label: string;
+  total: number;
+  passed: number;
+  failed: number;
+  warnings: number;
+  manual: number;
+  notImplemented: number;
+  skipped: number;
+  latency: QaLatencyMetrics;
+}
+
+export interface QaRunDiff {
+  previousRunId: string;
+  previousTimestamp: string;
+  deltaPassed: number;
+  deltaFailed: number;
+  newlyFailingIds: string[];
+  newlyPassingIds: string[];
+}
+
+export interface QaRunReport {
+  runId: string;
+  startedAt: string;
+  finishedAt: string;
+  durationMs: number;
+  mode: 'full' | 'category' | 'retry_failed';
+  requestedCategory?: QaCategoryId;
+  totals: {
+    total: number;
+    passed: number;
+    failed: number;
+    warnings: number;
+    manual: number;
+    notImplemented: number;
+    skipped: number;
+  };
+  overallLatency: QaLatencyMetrics;
+  categories: QaCategorySummary[];
+  checks: QaCheckItem[];
+  diffFromPrevious: QaRunDiff | null;
+}
+
+export interface QaSummaryResponse {
+  latest: QaRunReport | null;
+  previous: {
+    runId: string;
+    finishedAt: string;
+    totals: QaRunReport['totals'];
+  } | null;
+}
+

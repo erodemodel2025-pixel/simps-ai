@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, RotateCcw, Volume2 } from 'lucide-react';
+import { Loader2, RotateCcw, Square, Volume2 } from 'lucide-react';
 import {
   isSpeechSupported,
   loadEnglishVoices,
+  stopSpeaking,
   type PlayedAudioSource,
   type SpeechAccent,
 } from '../../lib/speech';
@@ -76,10 +77,10 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => onPlay()}
+          onClick={() => (playing ? stopSpeaking() : onPlay())}
           disabled={disabled}
           data-active={playing ? 'true' : 'false'}
-          aria-label={`Hear pronunciation of ${word}`}
+          aria-label={playing ? `Stop pronunciation of ${word}` : `Hear pronunciation of ${word}`}
           className={`theme-audio-btn inline-flex items-center gap-2 h-10 px-4 text-xs font-bold transition-all disabled:opacity-45 whitespace-nowrap shrink-0 ${
             playing
               ? 'bg-[var(--accent-primary)] text-white'
@@ -88,10 +89,12 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         >
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+          ) : playing ? (
+            <Square className="h-3.5 w-3.5 fill-current shrink-0" />
           ) : (
             <Volume2 className="h-4 w-4 shrink-0" />
           )}
-          <span>{loading ? 'Preparing...' : compact ? 'Listen' : 'Pronounce'}</span>
+          <span>{loading ? 'Preparing...' : playing ? 'Stop' : compact ? 'Listen' : 'Pronounce'}</span>
           {playing && !loading && (
             <span className="inline-flex items-end gap-0.5 h-3" aria-hidden="true">
               <span className="w-0.5 h-3 bg-current simps-wave-bar" />
@@ -128,7 +131,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
                       title={
                         hasRec
                           ? `${acc.label} English (verified audio available)`
-                          : `${acc.label} English (synthesized speech fallback)`
+                          : `${acc.label} English (AI / synthesized voice)`
                       }
                       aria-label={`Select ${acc.label} English pronunciation`}
                       className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
@@ -211,6 +214,10 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             <span className="font-semibold text-emerald-700 dark:text-emerald-400">
               {audioSourceNote || `Verified dictionary recording (${accent})`}
             </span>
+          ) : audioSource === 'server_ai_tts' ? (
+            <span className="font-semibold text-[var(--accent-primary)]">
+              {audioSourceNote || `AI synthesized voice (${accent} — not a dictionary recording)`}
+            </span>
           ) : audioSource === 'synthesized_tts' ? (
             <span className="text-[var(--text-muted)]">
               {audioSourceNote || `Browser speech synthesis (${accent})`}
@@ -219,7 +226,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             <span className="text-[var(--text-muted)]">
               {hasVerifiedRecordingForAccent
                 ? `Dictionary audio ready (${accent})`
-                : `Voice preview via speech synthesis (${accent})`}
+                : `Voice preview via AI / speech synthesis (${accent})`}
             </span>
           )}
 
